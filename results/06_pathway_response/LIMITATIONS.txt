@@ -1,0 +1,13 @@
+Selection. 23 of the 27 candidates were significant because they are detected in all 4 samples of one group and none of the other. Any pathway enrichment of this list is an enrichment of a detection pattern first and a biological group second.
+
+Detection band. The candidates come almost entirely from genes seen in exactly 4 of 8 samples, a narrow expression band. The detection-matched background in section 3a is the honest comparison; the naive ORA in section 2 is reported only so the two can be compared.
+
+Label swaps. With 4 pairs there are 8 label configurations, so the finest achievable exact p-value is 1/8 = 0.125. Section 3b shows what a meaningless gene list achieves on the same machinery.
+
+Multiple testing across libraries. BH is applied within each library, not across all of them together; a set significant in one library is often the same biology as one in another, so these are not independent tests.
+
+GSEA permutation. Gene-label permutation is used because sample permutation is impossible at this n. It does not preserve gene-gene correlation and is anti-conservative, which is why FDR < 0.25 is the usual threshold.
+
+Annotation bias. Well-studied genes belong to many more sets than poorly studied ones, so an enrichment can reflect how much a gene has been written about. Several candidates here have no annotation at all in any library.
+
+Nothing in this script is evidence that a pathway is involved in repigmentation. At best it generates hypotheses for a dataset with more than 4 pairs.

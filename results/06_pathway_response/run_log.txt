@@ -1,0 +1,147 @@
+=== Load ===
+   19,703 genes; 15,623 detected in >= 1 sample (this is the ORA universe)
+   27 candidate genes at the authors' FDR < 0.05
+
+=== Gene set libraries ===
+   BioCarta            292 sets
+   GO_BP            10,461 sets
+   Hallmark             50 sets
+   KEGG                186 sets
+   PID                 196 sets
+   Reactome          1,692 sets
+   SenMayo               1 sets
+   WikiPathways        791 sets
+   12,387 sets with 5-500 measured genes are testable
+
+=== 1. Per-gene annotation ===
+   915 gene-set memberships across the 27 genes
+library   BioCarta  GO_BP  Hallmark  KEGG  PID  Reactome  SenMayo  WikiPathways  total_sets
+gene                                                                                       
+VOPP1            0      3         0     0    0         0        0             0           3
+PPP1R3C          0     28         2     1    0         7        0             2          40
+CSNK1G3          0      9         0     1    3         0        0             1          14
+PDE4B            0    118         4     1    0         3        0             6         132
+EHMT2            0    101         0     1    1        14        0             3         120
+PLA2G12A         0     16         1    11    0         8        0             2          38
+MAML1            0     33         1     1    2        19        0             4          60
+ZNF488           0     22         0     0    0         0        0             0          22
+SLC25A24         0     38         0     0    0         0        0             0          38
+TIE1             0     40         0     0    0         0        0             1          41
+MRPL42           0     13         0     0    0         2        0             0          15
+CD320            0     29         0     0    0         7        0             1          37
+INPP4B           0     24         2     2    0         6        0             1          35
+FXYD1            0     57         1     0    0         7        0             0          65
+ZNF618           0      9         0     0    0         0        0             0           9
+EOGT             0     11         0     0    0         0        0             1          12
+EMC6             0     15         0     0    0         0        0             0          15
+CDC42EP3         0     30         0     0    0         5        0             2          37
+DPF2             1     40         0     0    0         0        0             1          42
+DACT1            0     65         0     0    0         3        0             0          68
+MSC              0     11         1     0    0         0        0             0          12
+MAGED1           0     35         0     1    2        10        0             2          50
+SLC6A16          0      7         0     0    0         0        0             2           9
+ZNF566           0      1         0     0    0         0        0             0           1
+PLGLB2           0      0         0     0    0         0        0             0           0
+ZNF714           0      0         0     0    0         0        0             0           0
+MROH8            0      0         0     0    0         0        0             0           0
+
+=== 2. Over-representation against all detected genes ===
+   27 of the 27 candidates are in the universe and testable
+   sets at BH < 0.05 within their library: 0
+   sets at nominal p < 0.01: 12
+   top 15 by p:
+     library                                                                                               set  set_size  overlap   pvalue padj_BH_within_library
+       GO_BP                                                        GOBP_CARDIAC_CONDUCTION_SYSTEM_DEVELOPMENT        30        2 1.21e-03                  1.000
+WikiPathways                                                                WP_GLUCOCORTICOID_RECEPTOR_PATHWAY        62        2 5.10e-03                  1.000
+       GO_BP                                                                                      GOCC_CAVEOLA        76        2 7.58e-03                  1.000
+       GO_BP                                         GOBP_REGULATION_OF_CARDIAC_MUSCLE_CELL_MEMBRANE_POTENTIAL         5        1 8.61e-03                  1.000
+       GO_BP GOBP_ADENYLATE_CYCLASE_ACTIVATING_ADRENERGIC_RECEPTOR_SIGNALING_PATHWAY_INVOLVED_IN_HEART_PROCESS         5        1 8.61e-03                  1.000
+       GO_BP                                                  GOBP_NEGATIVE_REGULATION_OF_RELAXATION_OF_MUSCLE         5        1 8.61e-03                  1.000
+       GO_BP                                                          GOBP_CARDIAC_SEPTUM_CELL_DIFFERENTIATION         5        1 8.61e-03                  1.000
+       GO_BP                                                                         GOBP_PHENOTYPIC_SWITCHING         5        1 8.61e-03                  1.000
+       GO_BP                                                                                    GOCC_OMEGASOME         5        1 8.61e-03                  1.000
+       GO_BP    GOBP_NEGATIVE_REGULATION_OF_ADENYLATE_CYCLASE_ACTIVATING_ADRENERGIC_RECEPTOR_SIGNALING_PATHWAY         5        1 8.61e-03                  1.000
+       GO_BP                                                                    GOBP_HISTONE_H3_K9_METHYLATION         5        1 8.61e-03                  1.000
+       GO_BP                                                                  GOBP_DNA_METHYLATION_ON_CYTOSINE         5        1 8.61e-03                  1.000
+       GO_BP                                                                          GOBP_HINDGUT_DEVELOPMENT         6        1 1.03e-02                  1.000
+       GO_BP                                                    GOBP_MITOCHONDRIAL_ATP_TRANSMEMBRANE_TRANSPORT         6        1 1.03e-02                  1.000
+       GO_BP                                                                        GOBP_RESPONSE_TO_FUNGICIDE         6        1 1.03e-02                  1.000
+
+=== 3a. Detection-matched background ===
+   1,080 genes are detected in exactly 4 of 8 samples; the candidates are drawn almost entirely from this band
+   drawing 2,000 random sets of 27 genes from it
+   sets at p < 0.01 - observed 12; matched random lists 0-89 (median 18)
+   empirical p for the whole enrichment profile: 0.777
+   top 10 with how often a matched random list also calls them enriched:
+     library                                                                                               set  overlap   pvalue rate_in_matched_random_lists
+       GO_BP                                                        GOBP_CARDIAC_CONDUCTION_SYSTEM_DEVELOPMENT        2 1.21e-03                        0.009
+WikiPathways                                                                WP_GLUCOCORTICOID_RECEPTOR_PATHWAY        2 5.10e-03                        0.000
+       GO_BP                                                                                      GOCC_CAVEOLA        2 7.58e-03                        0.001
+       GO_BP                                         GOBP_REGULATION_OF_CARDIAC_MUSCLE_CELL_MEMBRANE_POTENTIAL        1 8.61e-03                        0.000
+       GO_BP GOBP_ADENYLATE_CYCLASE_ACTIVATING_ADRENERGIC_RECEPTOR_SIGNALING_PATHWAY_INVOLVED_IN_HEART_PROCESS        1 8.61e-03                        0.051
+       GO_BP                                                  GOBP_NEGATIVE_REGULATION_OF_RELAXATION_OF_MUSCLE        1 8.61e-03                        0.051
+       GO_BP                                                          GOBP_CARDIAC_SEPTUM_CELL_DIFFERENTIATION        1 8.61e-03                        0.022
+       GO_BP                                                                         GOBP_PHENOTYPIC_SWITCHING        1 8.61e-03                        0.059
+       GO_BP                                                                                    GOCC_OMEGASOME        1 8.61e-03                        0.026
+       GO_BP    GOBP_NEGATIVE_REGULATION_OF_ADENYLATE_CYCLASE_ACTIVATING_ADRENERGIC_RECEPTOR_SIGNALING_PATHWAY        1 8.61e-03                        0.052
+
+=== 3b. The same ORA on all 8 label configurations ===
+     config  n_genes  sets_p<0.01  sets_BH<0.05                                          top_set    top_p
+   OBSERVED       26           20             0       GOBP_CARDIAC_CONDUCTION_SYSTEM_DEVELOPMENT 1.13e-03
+    swap P4       22           48             0                   GOBP_RESPONSE_TO_RETINOIC_ACID 2.54e-04
+    swap P3       38           12             0                 GOBP_RESPONSE_TO_PEPTIDE_HORMONE 1.56e-03
+  swap P3,4       14           63             0                   GOBP_RESPONSE_TO_RETINOIC_ACID 2.79e-03
+    swap P2       14           11             0 GOBP_POSITIVE_REGULATION_OF_CENTRIOLE_ELONGATION 4.47e-03
+  swap P2,4       25           15             0                       GOCC_BRUSH_BORDER_MEMBRANE 1.76e-03
+  swap P2,3       26           19             0                     WP_FATTY_ACID_BETA_OXIDATION 1.05e-03
+swap P2,3,4       16           22             0        GOBP_REGULATION_OF_MALE_GONAD_DEVELOPMENT 5.11e-03
+   the true labels rank 4 of 8 on enriched-pathway count
+
+=== 4. Preranked GSEA on the whole ranked list ===
+   ranking 4,618 genes detected in all 8 samples by the paired moderated t (positive = higher in non-responding)
+   BioCarta            14 sets tested,    2 at FDR<0.25,    2 at nominal p<0.05
+   GO_BP            2,708 sets tested,    2 at FDR<0.25,  234 at nominal p<0.05
+   Hallmark            43 sets tested,    0 at FDR<0.25,    4 at nominal p<0.05
+   KEGG                98 sets tested,    3 at FDR<0.25,    9 at nominal p<0.05
+   PID                 87 sets tested,    0 at FDR<0.25,    6 at nominal p<0.05
+   Reactome           507 sets tested,    8 at FDR<0.25,   42 at nominal p<0.05
+   SenMayo              1 sets tested,    0 at FDR<0.25,    0 at nominal p<0.05
+   WikiPathways       240 sets tested,    0 at FDR<0.25,   16 at nominal p<0.05
+   top 15 by nominal p across all libraries:
+     library                                             Term   NES NOM p-val FDR q-val
+       GO_BP             GOCC_PLASMA_MEMBRANE_PROTEIN_COMPLEX -1.70    0.0000     0.585
+       GO_BP                     GOBP_ORGANIC_ANION_TRANSPORT +1.70    0.0000     0.495
+       GO_BP                           GOCC_ENDOCYTIC_VESICLE -1.65    0.0000     0.587
+       GO_BP                        GOCC_SPLICEOSOMAL_COMPLEX -1.68    0.0000     0.617
+    Reactome                          REACTOME_KERATINIZATION +1.85    0.0000     0.105
+       GO_BP GOBP_REGULATION_OF_RESPONSE_TO_EXTERNAL_STIMULUS -1.60    0.0000     0.548
+       GO_BP                             GOBP_MRNA_PROCESSING -1.61    0.0000     0.566
+WikiPathways              WP_NONALCOHOLIC_FATTY_LIVER_DISEASE +1.67    0.0000     0.463
+        KEGG                                 KEGG_SPLICEOSOME -1.71    0.0000     0.328
+    Reactome            REACTOME_COLLAGEN_CHAIN_TRIMERIZATION +1.96    0.0000     0.115
+    Reactome          REACTOME_RESPIRATORY_ELECTRON_TRANSPORT +1.70    0.0000     0.205
+    Reactome     REACTOME_FORMATION_OF_THE_CORNIFIED_ENVELOPE +1.85    0.0000     0.105
+       GO_BP               GOBP_REGULATION_OF_MRNA_PROCESSING -1.63    0.0000     0.566
+       GO_BP                  GOMF_ELECTRON_TRANSFER_ACTIVITY +1.80    0.0000     0.451
+       GO_BP             GOBP_METANEPHRIC_NEPHRON_DEVELOPMENT -1.99    0.0000     0.411
+
+=== 5. GSEA calibration across the 8 label configurations ===
+     config  sets_nominal_p<0.05  sets_FDR<0.25
+   OBSERVED                   12              3
+    swap P4                   10              5
+    swap P3                    8              3
+  swap P3,4                    3              1
+    swap P2                   12              7
+  swap P2,4                    9              4
+  swap P2,3                   12              3
+swap P2,3,4                    5              1
+   the true labels rank 3 of 8 (Hallmark + KEGG, 500 permutations)
+
+=== LIMITATIONS ===
+  1. Selection. 23 of the 27 candidates were significant because they are detected in all 4 samples of one group and none of the other. Any pathway enrichment of this list is an enrichment of a detection pattern first and a biological group second.
+  2. Detection band. The candidates come almost entirely from genes seen in exactly 4 of 8 samples, a narrow expression band. The detection-matched background in section 3a is the honest comparison; the naive ORA in section 2 is reported only so the two can be compared.
+  3. Label swaps. With 4 pairs there are 8 label configurations, so the finest achievable exact p-value is 1/8 = 0.125. Section 3b shows what a meaningless gene list achieves on the same machinery.
+  4. Multiple testing across libraries. BH is applied within each library, not across all of them together; a set significant in one library is often the same biology as one in another, so these are not independent tests.
+  5. GSEA permutation. Gene-label permutation is used because sample permutation is impossible at this n. It does not preserve gene-gene correlation and is anti-conservative, which is why FDR < 0.25 is the usual threshold.
+  6. Annotation bias. Well-studied genes belong to many more sets than poorly studied ones, so an enrichment can reflect how much a gene has been written about. Several candidates here have no annotation at all in any library.
+  7. Nothing in this script is evidence that a pathway is involved in repigmentation. At best it generates hypotheses for a dataset with more than 4 pairs.

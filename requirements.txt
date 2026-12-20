@@ -1,0 +1,6 @@
+# Python dependencies for the vitiligo transcriptomic reanalysis.
+# R dependencies (edgeR, limma, statmod) are installed separately; see README section 5.
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+gseapy>=1.1

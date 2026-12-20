@@ -1,0 +1,9 @@
+stratum,n_genes,n_sets_BH_sig,random_median,random_95th,empirical_p
+down in lesional [whole],107,190,0.0,0.0,0.0
+down in lesional [melanocyte-only],20,69,0.0,0.0,0.0
+down in lesional [melanocyte-free],87,186,0.0,0.0,0.0
+up in lesional [whole],20,9,0.0,0.0,0.0
+up in lesional [melanocyte-free],20,9,0.0,0.0,0.0005
+both directions [whole],127,159,0.0,0.0,0.0
+both directions [melanocyte-only],20,69,0.0,0.0,0.0
+both directions [melanocyte-free],107,116,0.0,0.0,0.0

@@ -1,0 +1,16 @@
+"contrast","model","genes_tested","DEG","up","down","published","difference"
+"lesional_vs_healthy_control","unpaired",15642,445,63,382,320,125
+"perilesional_vs_healthy_control","unpaired",15642,133,50,83,92,41
+"non_lesional_vs_healthy_control","unpaired",15642,201,89,112,124,77
+"lesional_vs_non_lesional","unpaired",15642,65,5,60,40,25
+"lesional_vs_perilesional","unpaired",15642,18,1,17,15,3
+"perilesional_vs_non_lesional","unpaired",15642,2,2,0,0,2
+"lesional_vs_non_lesional","paired",17744,150,25,125,40,110
+"lesional_vs_perilesional","paired",18025,64,0,64,15,49
+"perilesional_vs_non_lesional","paired",17923,0,0,0,0,0
+"lesional_vs_healthy_control","plate_adjusted",16003,339,53,286,320,19
+"perilesional_vs_healthy_control","plate_adjusted",16003,134,41,93,92,42
+"non_lesional_vs_healthy_control","plate_adjusted",16003,126,60,66,124,2
+"lesional_vs_non_lesional","plate_adjusted",16003,75,5,70,40,35
+"lesional_vs_perilesional","plate_adjusted",16003,26,1,25,15,11
+"perilesional_vs_non_lesional","plate_adjusted",16003,2,2,0,0,2

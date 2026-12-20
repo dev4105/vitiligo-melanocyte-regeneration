@@ -2,214 +2,360 @@
 
 ### Why does repigmentation remain incomplete even when autoimmune inflammation is being treated?
 
-**Primary focus:** Incomplete repigmentation, melanocyte precursor biology, inflammatory signalling, and the skin microenvironment
+An integrated transcriptomic reanalysis of two public human cohorts, asking what separates a
+vitiligo lesion that repigments from one that does not.
+
+**Status:** analysis complete. All scripts, input data, result tables and limitations are in this
+repository and can be re-run end to end.
 
 ---
 
-## 1. Project overview
+## 1. The question
 
-Vitiligo is an acquired depigmenting skin disorder in which pigment-producing cells called **melanocytes** are lost from areas of skin, producing white patches. Autoimmune mechanisms are central to disease activity, but reducing inflammation does not necessarily guarantee complete or durable repigmentation. Successful repigmentation also requires a source of melanocytes, their activation and migration into the epidermis, their survival and differentiation, and a tissue environment that supports pigment production.
+Narrowband UVB (NB-UVB) is the standard therapy for non-segmental vitiligo. Within a single
+patient, treated for the same duration with the same protocol, one lesion will repigment while
+another stays white. Because the patient is their own control, genetics, drug exposure, adherence
+and systemic immunity are all held constant — whatever separates a responding from a
+non-responding lesion is **local to the skin**.
 
-This project will use a small, carefully selected set of public human transcriptomic datasets to investigate the relationship between immune activity and regenerative biology in vitiligo. Rather than merging every dataset into one expression matrix, results will be connected through shared genes, pathway-level signatures, and-where single-cell data are used-cell-type-specific patterns.
-
-## 2. Main research question
-
-**Which molecular and cellular features are associated with successful versus incomplete repigmentation in vitiligo, and do the data point more strongly to persistent inflammatory pressure, impaired melanocyte regeneration, an unfavourable skin-cell environment, or an interaction between them?**
-
-### Objectives
-
-1. Identify genes and pathways associated with responding and non-responding vitiligo lesions.
-2. Derive a melanocyte-precursor regeneration signature and a separate keratinocyte-support signature.
-3. Test whether these signatures are associated with response status in the primary lesion dataset.
-4. Use single-cell RNA-seq to determine which cell populations express the key inflammatory and regenerative signals.
-
-### Working hypothesis
-
-Incomplete repigmentation may reflect a combination of **ongoing immune pressure**, **limited availability or activity of melanocyte precursors**, and **a tissue niche that does not adequately support melanocyte migration, survival, differentiation, or melanogenesis**. This is a hypothesis to test—not a predetermined result.
+The field's dominant model is that persistent depigmentation reflects continuing IFN-γ-driven
+attack through the CXCL9–CXCL10–CXCR3 axis. This reanalysis tests that model against the data,
+and finds it pointing the other way.
 
 ---
 
-## 3. Biological background: what is vitiligo?
+## 2. Datasets
 
-Melanocytes produce melanin, the pigment that contributes to skin colour. In vitiligo, immune-mediated damage and loss of melanocytes lead to depigmented patches. The disease is often described as autoimmune, but the persistence of depigmented skin also raises a regenerative question: after melanocytes have been lost, can enough new melanocytes repopulate the epidermis?
+| Role | Accession | Samples | Assay | Contains outcome? |
+|---|---|---:|---|---|
+| **Response cohort** (2024) | [GSE256271](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE256271) | 8 (4 paired patients) | TempO-Seq, FFPE epidermal scrape | **Yes** — responding vs non-responding lesion |
+| **Lesional cohort** (2026) | [GSE311770](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE311770) | 105 (28 patients, 27 controls) | Bulk RNA-seq, 1 mm full-thickness punch | No — lesional / perilesional / non-lesional / control |
 
-### Mechanisms relevant to this project
+The two are **complementary, not interchangeable**. Only the response cohort records treatment
+outcome; only the lesional cohort has the power to characterise a lesion reliably. They differ in
+tissue compartment (epidermal scrape vs full thickness) and chemistry, so a finding shared between
+them is **convergence of direction, not replication**.
 
-#### 3.1 Immune-mediated melanocyte damage
-
-Autoreactive CD8+ T cells can recognise melanocyte-associated antigens and contribute to melanocyte injury. **Interferon-gamma (IFN-γ)** is an important inflammatory signal in this process.
-
-#### 3.2 IFN-γ–CXCL9/CXCL10–CXCR3 signalling
-
-IFN-γ can stimulate skin cells, including keratinocytes, to express chemokines such as **CXCL9** and **CXCL10**. These signals help recruit CXCR3-expressing T cells into skin and can reinforce local inflammation. This pathway will be used as an inflammatory signature to investigate—not as proof on its own that a lesion is actively destroying melanocytes.
-
-#### 3.3 Melanocyte precursor reservoir and migration
-
-Melanocyte precursors in the hair-follicle bulge can contribute to epidermal repigmentation. They must become activated, proliferate where appropriate, migrate towards depigmented epidermis, survive, differentiate, and produce melanin. Differences in these steps may help explain why lesions do not respond equally to treatment.
-
-#### 3.4 Regeneration and tissue-niche signalling
-
-Several pathways are relevant to melanocyte precursor behaviour and pigmentation:
-
-- **WNT/β-catenin signalling**, including CTNNB1-related biology, is implicated in precursor activity and repigmentation.
-- **RHO-GTPase signalling** is relevant to cell migration and melanocyte responses.
-- **cAMP signalling and PDE4B** may be associated with differences between responding and non-responding lesions.
-- **Keratinocyte state and senescence** may influence whether the surrounding epidermis supports regeneration.
-- Signals from keratinocytes and other niche-associated cells may support or constrain melanocyte precursor activity.
-
-These mechanisms are supported to different degrees by prior studies. Their contribution will be assessed using the selected datasets rather than assuming that all mechanisms are present in every sample.
+Both processed matrices are committed under [`data/`](data/) — see [`data/README.md`](data/README.md)
+for provenance and licensing.
 
 ---
 
-## 4. Selected datasets
+## 3. Analysis method
 
-The project is intentionally restricted to **two core datasets**, with a third dataset for cell-type context if resources allow. A fourth dataset is listed as an optional extension. These datasets are free to access; the practical costs are storage, computing, and time.
+### Step 1 — Candidate gene audit of the response cohort
+`scripts/01_candidate_gene_audit.py`
 
-| Planned use | Accession and link | Samples | Assay / material | Approximate processed download size | Role in this project |
-|---|---|---:|---|---:|---|
-| **Core 1 - primary response comparison** | [GSE256271](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE256271) | 8 samples from 4 paired patients: responding and non-responding lesions | Whole-transcriptome TempO-Seq from FFPE epidermal scrapes | ~994 KB for the listed compressed expression table | Identify molecular features associated with response versus non-response; score inflammatory and regenerative pathways |
-| **Core 2 - regeneration signature** | [GSE150954](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE150954) | 24 samples: 12 melanocyte precursor samples and 12 keratinocyte precursor samples | Bulk RNA-seq of laser-captured hair-follicle-bulge precursor populations, treated vs untreated | ~3.9 MB across two listed compressed comparison tables | Derive a melanocyte-precursor regeneration signature and separately assess keratinocyte-support signals |
-| **Optional core extension - cell-type context** | [GSE203262](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE203262) | 12 samples from 6 analyzable patients, matched lesional and non-lesional skin; one of seven original patient pairs was excluded due to insufficient cells | 10x single-cell RNA-seq | ~94.6 MB across the six listed processed archives (download sizes may change) | Attribute relevant signals to cell types; examine cellular states and potential cell–cell communication |
-| **Optional extension - direct IFN-γ response** | [GSE129921](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE129921) | 12 samples | RNA-seq of cultured human melanocytes exposed to PBS, DMSO, or IFN-γ | - | Derive or inspect an IFN-γ response signature if a more specific inflammatory comparison is needed |
+The 2024 paper reported 27 significant genes and singled out PDE4B, framing the result around WNT
+signalling. On a platform where 40–66% of entries are zero, a gene can reach significance simply
+by being detected in one group and missed in the other, so the audit asks whether the candidate
+list is an expression difference or a detection gradient.
 
-**Note:** Sizes above refer to selected processed supplementary files as listed on GEO, not to all files associated with an accession. Raw sequencing files are not needed for the initial analysis. GSE256271 uses TempO-Seq and should not be described as conventional bulk RNA-seq. GSE129921 is described in its GEO design as RNA-seq on cultured melanocytes; despite the series title, it is not the single-cell dataset planned for cell-type analysis.
+- Raw integer counts are **recovered** from the deposited DESeq2-normalised table (every value in a
+  column is a whole multiple of 1/sizeFactor, so the counts invert exactly).
+- Each gene is classified by detection pattern: how many of the 4 responding and 4 non-responding
+  samples detect it at all. A gene seen in 4 and 0 is **all-or-nothing**.
+- An **exact label-swap null** re-runs the same count over all 8 distinct within-pair label
+  arrangements. If the real labels are special, they should yield more all-or-nothing genes than
+  relabelled data.
+- WNT membership is tested against curated sets with a 20,000-draw random-set null, using a
+  **detection-matched background** so the comparison is to genes that could have been detected.
 
-### Why these datasets?
+### Step 2 — Sample sheet for the lesional cohort
+`scripts/02_build_sample_sheet.py`
 
-- **GSE256271** directly matches the key outcome of interest: repigmentation response versus non-response after NB-UVB treatment.
-- **GSE150954** focuses on melanocyte and keratinocyte precursors in the hair-follicle bulge, making it useful for constructing regeneration-related signatures.
-- **GSE203262** can provide cell-type-level context, but it needs more memory and analysis effort; it will be added after the two core analyses.
-- **GSE129921** is optional and will be used only if the first analyses show that a separate IFN-γ signature would improve interpretation.
+Region, patient and plate are decoded from the sample names. The script **asserts** the resulting
+design (24 lesional / 27 perilesional / 27 non-lesional / 27 control across 28 patients) and fails
+loudly if it ever breaks. Well positions recover a two-plate layout that is absent from the GEO
+metadata; all 105 samples fit it, and plate is mildly unbalanced against group (χ², p = 0.28).
 
----
+### Step 3 — Differential expression
+`scripts/03_differential_expression.R`
 
-## 5. Analysis plan: how the datasets will be connected
+edgeR with TMM normalisation, Benjamini–Hochberg correction, and thresholds of FDR < 0.05 and
+|log₂FC| ≥ 1, matching the source publication. Three models:
 
-### Step 1 - Metadata and file inspection
+| Model | Design | Applies to |
+|---|---|---|
+| Paired | `~ patient + tissue` | the three within-patient contrasts |
+| Unpaired | `~ 0 + tissue` | all six contrasts |
+| Plate-adjusted | `~ 0 + tissue + plate` | sensitivity check |
 
-For each selected accession, record sample identifiers, tissue/material, treatment or response group, patient pairing, assay type, file format, and processing status. Inspect the columns and contents of the processed files before selecting statistical methods.
+Controls contributed one biopsy each and have no patient to block on, so the paired design cannot
+apply to the three comparisons against healthy controls.
 
-### Step 2 - Primary response analysis: GSE256271
+### Step 4 — Filter sensitivity
+`scripts/04_filter_sensitivity.R`
 
-- Compare responding and non-responding lesions while preserving the four-patient pairing wherever the available data support it.
-- Inspect the supplied normalized expression table and existing differential-expression results.
-- Rank genes and assess relevant pathways, including IFN-γ/inflammatory signalling, WNT/β-catenin, cAMP/PDE4B, senescence, melanocyte markers, and melanogenesis.
-- Because there are only four patient pairs, report effect sizes, direction of change, and uncertainty. Treat findings as exploratory and hypothesis-generating.
+The source paper documents its thresholds but not its gene filtering or test function. This script
+varies filter × dispersion treatment × test function on the published design and reports the DEG
+count for each combination. **Filtering dominates**: the gene count for lesional vs non-lesional
+ranges from 51 to 197 across filters, while robust and non-robust quasi-likelihood dispersion
+differ by at most one gene.
 
-### Step 3 - Regeneration signature: GSE150954
+### Step 5 — Cross-cohort signature transfer
+`scripts/05_signature_transfer.py`
 
-- Analyze the melanocyte-precursor (MCBG) comparison separately from the keratinocyte-precursor (KCBG) comparison.
-- Identify genes and pathways associated with treated versus untreated precursor samples, guided by the original study design and the contents of the processed tables.
-- Create two conceptually distinct gene sets: (1) melanocyte regeneration/pigmentation and (2) keratinocyte support/niche signalling.
-- Check the direction and meaning of the comparison before assigning a gene to a “higher in treated” or “higher in untreated” group.
+The cohorts cannot be merged. What travels between them is a **signature** — a gene list with a
+direction, scored per sample as a mean z-score.
 
-### Step 4 - Signature integration between GSE150954 and GSE256271
+The obstacle is circularity: a vitiligo signature is dominated by melanocyte genes, because the
+defining feature of a lesion is that its melanocytes are gone. A non-responding lesion is by
+definition still depigmented, so "the disease signature is stronger in non-responding lesions" is
+guaranteed and says nothing about mechanism — **the outcome variable is the confounder**.
 
-- Score or compare the regeneration and keratinocyte-support signatures in the primary response dataset.
-- Ask whether the signatures are stronger or weaker in responding versus non-responding lesions.
-- Compare these results with inflammation, senescence, WNT/β-catenin, and cAMP pathway signals.
-- Interpret associations cautiously: the datasets differ in sample type and assay, so pathway-level or gene-signature integration is more appropriate than merging their expression matrices.
+Every signature is therefore scored three ways:
 
-### Step 5 - Optional single-cell analysis: GSE203262
+- **whole** — the signature as it comes
+- **melanocyte-only** — just its pigmentation genes
+- **melanocyte-free** — every melanocyte gene removed
 
-- Load the processed single-cell files rather than starting with raw FASTQ files.
-- Perform quality checks, use or verify cell annotations, and summarise gene expression by cell type.
-- Use patient-aware pseudobulk or other appropriate patient-level methods for group comparisons; individual cells are not independent biological replicates.
-- Map the candidate genes and signatures from Steps 2–4 to cell types such as keratinocytes, immune populations, fibroblasts, and melanocyte-lineage cells where present and adequately represented.
-- Explore cell–cell communication only after the cell annotations and candidate signals are credible.
+Only the third can describe something that melanocyte counting does not. Each is tested with an
+exact sign-flip p over the 4 patient pairs **and** a 20,000-draw random gene-set null. These answer
+different questions and are reported separately throughout.
 
-### Step 6 - Optional IFN-γ signature: GSE129921
+### Steps 6 and 7 — Pathway annotation
+`scripts/06_pathway_annotation_response.py` · `scripts/07_pathway_annotation_disease.py`
 
-If needed, compare IFN-γ-exposed cultured melanocytes with suitable controls, taking account of the study's treatment groups and sample design. Use the resulting signature as a targeted comparison against the lesion-level and cell-type-level findings. This dataset is an in-vitro response model, not a substitute for patient-skin evidence.
+Over-representation and preranked GSEA against GO BP, Reactome, KEGG, WikiPathways, Hallmark,
+BioCarta and PID. Three design choices matter:
 
-### Integration principle
-
-**We will not concatenate all datasets into one matrix.** They differ in assay, sample type, tissue context, and experimental design. We will integrate evidence through shared gene identities, pathway enrichment, gene-set scores, cell-type attribution, and consistency of effect direction. Additional datasets will be selected only if they answer a specific unresolved question.
-
----
-
-## 6. Planned outputs
-
-1. A sample-metadata sheet and data provenance log for every dataset used.
-2. A ranked list of response-associated genes and pathways from GSE256271.
-3. A melanocyte-regeneration signature and a separate keratinocyte-support signature from GSE150954.
-4. A comparison showing whether these signatures differ between responding and non-responding lesions.
-5. If GSE203262 is analyzed, a cell-type summary of where the key signals are observed.
-6. Clear figures and tables showing effect direction, uncertainty, and agreement or disagreement across datasets.
-
-Potential figures include: (i) paired response comparison, (ii) pathway/signature score comparison, (iii) regeneration-signature overlap, and (iv) cell-type attribution if the single-cell analysis is completed.
-
----
-
-## 7. Methods and tools under consideration
-
-Final tool choice will depend on the format of each GEO file and whether it contains raw counts, normalized expression, or already-computed differential-expression statistics.
-
-- **R:** `limma`, `edgeR` or `DESeq2` where their input assumptions are met; `fgsea` or `clusterProfiler` for pathway analysis.
-- **Single-cell:** `Seurat` in R or `Scanpy` in Python, with patient-aware pseudobulk or other appropriate sample-level comparisons.
-- **Visualisation and reporting:** `ggplot2` in R or `pandas`/`matplotlib` in Python.
-- **Execution environment:** begin with compact processed files and a notebook-based workflow; use Google Colab or another suitable cloud notebook if local storage or memory is insufficient. GPU acceleration is not expected to be necessary for the core analyses.
-
-These are planned tools, not a claim that the analyses have already been run. The repository will record final software choices and versions once the workflow is implemented.
+- The background is the genes **actually tested**, never "all human genes", and gene set sizes are
+  recounted *after* restriction to that background.
+- Every test is paired with a **competitive random-set null**: how many pathway hits would an
+  arbitrary gene list of the same size, drawn from the same background, produce? Any set of
+  co-expressed genes from one tissue shares annotation, so without this null an enrichment table
+  cannot be read as evidence that a signature picks out a process.
+- Enrichment is split by melanocyte membership, as in step 5.
 
 ---
 
-## 8. Limitations and interpretation
+## 4. Key results
 
-- GSE256271 has only four paired patients. It is suitable for exploratory comparisons and hypothesis generation, not for building or validating a reliable machine-learning predictor.
-- GSE150954 compares precursor populations from treated and untreated vitiligo skin; its design should not be treated as identical to a within-patient responder/non-responder experiment.
-- GSE203262 is a small single-cell cohort. Cell counts do not replace the number of independent patients.
-- Different platforms and sample types introduce technical and biological differences. Pathway-level triangulation is more defensible than direct merging of expression values.
-- A gene signature is evidence of an expression pattern, not proof of a causal mechanism or clinical response.
-- The project will distinguish previously reported findings, results reproduced from public data, and new exploratory observations.
+### The 2024 candidate list is a detection artefact
+
+- **23 of 27** significant genes, and **all 10** of the paper's highlighted candidates, are
+  all-or-nothing.
+- The true labels produce 26 such genes; relabelled data produce 14–38, and chance predicts ~31.
+  The true arrangement ranks **3rd of 8** — two arrangements produce more.
+- **1 of 10** candidates (MAML1) sits in any curated WNT set. Across the full curated collection
+  353 of 15,623 detected genes (2.3%) are WNT members, so a random 10-gene set matches that well
+  **20% of the time** — no evidence of WNT involvement at all.
+- Over-representation on this list returns nothing, and its detection-matched null shows the real
+  list giving *fewer* hits than random lists (empirical p = 0.777).
+
+PDE4B is the fifth entry in a list built from a detection gradient. This dataset cannot support
+singling it out.
+
+### A lesion is immunologically quieter than the patient's own uninvolved skin
+
+Marker panels scored per patient in the lesional cohort, lesional vs own non-lesional (n = 24):
+
+| Panel | Mean change | Patients | p (paired t) |
+|---|---:|---:|---:|
+| Melanocyte | −1.29 | 23/24 down | 3.0 × 10⁻⁹ |
+| **Immune / interferon** | **−0.67** | **22/24 down** | **2.4 × 10⁻⁵** |
+| Phosphodiesterase | −0.43 | 15/24 down | 0.0016 |
+| Proliferation | +0.54 | 7/24 up | 0.0051 |
+| Notch | +0.19 | 7/24 up | 0.047 |
+| Bulge stem cell | −0.07 | 12/24 | 0.58 |
+| Senescence | −0.06 | 12/24 | 0.63 |
+| WNT | 0.00 | 11/24 | 0.999 |
+
+GSEA makes the same point across 3,018 curated sets: **21 immune sets pass FDR < 0.05 and every one
+is negative** — interferon-γ response (NES −2.57) is the single most extreme set in the analysis,
+with allograft rejection, complement cascade, graft-versus-host disease and PD-1 signalling behind
+it. **7 proliferation sets pass and every one is positive** (MYC targets +2.54, E2F targets +2.35).
+
+The melanocyte result is circular — absent melanocytes are the inclusion criterion. The immune
+result is not.
+
+### Failed lesions are quieter still
+
+The melanocyte-free lesional signature separates responding from non-responding lesions
+(random-set p = 0.0025, 150 genes). It survives four attempts to explain it away:
+
+| Confound | Test | Outcome |
+|---|---|---|
+| Melanocyte loss | correlation of per-patient changes | r = +0.09 — independent |
+| Blood content | haemoglobin score regressed out | R² = 0.13, effect survives |
+| Follicle content | bulge score regressed out | explains 3%, r = −0.17 |
+| Dropout | restrict to genes detected in all 8 samples | holds; 4/4 patients |
+
+**Patient-level evidence remains weak**: the exact sign-flip p is 0.250 (3 of 4 patients), and with
+four pairs the smallest attainable value is 0.125. The random-set and sign-flip tests answer
+different questions and neither substitutes for the other.
+
+Over-representation identifies the melanocyte-free signature as a **T-cell and NK programme** —
+allograft rejection, NK cell interactions, CXCR chemokine receptor binding, adaptive immune
+response, T-cell activation — all reduced. Random lists of the same size give a median of **zero**
+significant sets.
+
+### Interpretation: two readings the data cannot separate
+
+1. **Burnt-out lesion.** The melanocytes are gone, so the antigen is gone, so the infiltrate has
+   resolved. Non-responding lesions are simply the oldest. *The duller explanation, and the more
+   likely one.*
+2. **Permissive microenvironment.** Repigmentation requires inflammatory signalling to recruit and
+   activate melanocyte precursors; a lesion that has gone cold has lost what it needs to recover.
+   NB-UVB itself induces inflammation, which would fit.
+
+The discriminating variable is **lesion duration**, with disease-activity scores alongside it.
+Neither cohort records either. Reading 2 also predicts that *pre-treatment* immune tone should
+predict response, and the response cohort was sampled only after treatment.
+
+**Ruled out along the way:** senescence, WNT, adhesion/basement membrane, follicular reservoir
+depletion, and dropout-as-signal.
+
+Full findings: [`docs/RESULTS.md`](docs/RESULTS.md) · Constraints: [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md)
 
 ---
 
-## 9. Suggested repository structure
+## 5. Reproducing the analysis
 
-As the project develops, files may be organised as follows:
+### Requirements
+
+```bash
+pip install -r requirements.txt          # numpy, pandas, scipy, gseapy
+```
+
+R ≥ 4.4 with Bioconductor:
+
+```r
+BiocManager::install(c("edgeR", "limma", "statmod"))
+```
+
+### Run order
+
+```bash
+cd scripts
+
+# Step 1 — candidate gene audit (response cohort)
+python 01_candidate_gene_audit.py \
+    --table ../data/GSE256271_normalized_expression.csv.gz \
+    --gmt-dir ../data/genesets --out ../results/01_candidate_audit
+
+# Step 2 — sample sheet (lesional cohort); asserts the published design
+python 02_build_sample_sheet.py \
+    --counts ../data/GSE311770_rsem_gene_counts.tsv.gz \
+    --out ../data/GSE311770_sample_sheet.csv
+
+# Step 3 — differential expression, three models
+Rscript 03_differential_expression.R \
+    ../data/GSE311770_rsem_gene_counts.tsv.gz \
+    ../data/GSE311770_sample_sheet.csv \
+    ../results/03_differential_expression
+
+# Step 4 — filter sensitivity grid
+Rscript 04_filter_sensitivity.R \
+    ../data/GSE311770_rsem_gene_counts.tsv.gz \
+    ../data/GSE311770_sample_sheet.csv \
+    ../results/04_filter_sensitivity
+
+# Step 5 — cross-cohort signature transfer
+python 05_signature_transfer.py \
+    --target ../data/GSE256271_normalized_expression.csv.gz \
+    --disease-de ../results/03_differential_expression/DE_lesional_vs_non_lesional_paired_symbols.csv.gz \
+    --gmt-dir ../data/genesets --out ../results/05_signature_transfer
+
+# Steps 6 and 7 — pathway annotation
+python 06_pathway_annotation_response.py \
+    --table ../data/GSE256271_normalized_expression.csv.gz \
+    --gmt-dir ../data/genesets --out ../results/06_pathway_response
+
+python 07_pathway_annotation_disease.py \
+    --table ../results/03_differential_expression/DE_lesional_vs_non_lesional_paired_symbols.csv.gz \
+    --gmt-dir ../data/genesets \
+    --compare ../results/06_pathway_response/GSEA_ranked_list.csv \
+    --n-draws 2000 --out ../results/07_pathway_disease
+```
+
+Every script takes `--help`. Step 7 needs roughly 2 GB of memory and about 5 minutes; the others
+are quicker. GO Biological Process is excluded from step 7's GSEA for memory reasons and is
+included in its over-representation analysis.
+
+---
+
+## 6. Repository layout
 
 ```text
 .
 ├── README.md
+├── requirements.txt
 ├── data/
-│   └── README.md              # accession metadata and download instructions; no large raw files
-├── notebooks/
-│   ├── 01_gse256271_response_analysis.ipynb
-│   ├── 02_gse150954_regeneration_signature.ipynb
-│   └── 03_gse203262_cell_type_analysis.ipynb  # optional
-├── scripts/                   # reusable analysis scripts
+│   ├── README.md                            # provenance and licensing
+│   ├── GSE256271_normalized_expression.csv.gz
+│   ├── GSE311770_rsem_gene_counts.tsv.gz
+│   ├── GSE311770_sample_sheet.csv           # built by script 02
+│   ├── GSE311770_geo_sample_metadata.csv
+│   ├── annotation/ensembl_to_symbol.csv.gz
+│   └── genesets/*.gmt.gz                    # MSigDB v2023.2.Hs
+├── scripts/
+│   ├── common.py                            # shared toolbox
+│   ├── 01_candidate_gene_audit.py
+│   ├── 02_build_sample_sheet.py
+│   ├── 03_differential_expression.R
+│   ├── 04_filter_sensitivity.R
+│   ├── 05_signature_transfer.py
+│   ├── 06_pathway_annotation_response.py
+│   └── 07_pathway_annotation_disease.py
 ├── results/
-│   ├── tables/
-│   └── figures/
-├── references.bib
-├── environment.yml            # or renv.lock for an R-first workflow
-└── .gitignore
+│   ├── 01_candidate_audit/
+│   ├── 03_differential_expression/          # 6 contrasts × 3 models
+│   ├── 04_filter_sensitivity/
+│   ├── 05_signature_transfer/
+│   ├── 06_pathway_response/
+│   └── 07_pathway_disease/
+└── docs/
+    ├── RESULTS.md
+    └── LIMITATIONS.md
 ```
 
----
-
-## 10. Data sources
-
-- [GSE256271 - Vitiligo non-responding lesions after NB-UVB](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE256271)
-- [GSE150954 - Melanocyte precursors and RHO-GTPase, KCTD10, and CTNNB1 signalling](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE150954)
-- [GSE203262 - Single-cell RNA-seq of matched lesional and non-lesional skin](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE203262)
-- [GSE129921 - RNA-seq of cultured melanocytes exposed to IFN-γ and controls](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE129921) *(optional)*
-
-Data remain attributed to their original submitters and publications. This repository documents a secondary analysis of public data and is not affiliated with the original study authors unless explicitly stated.
+`scripts/common.py` holds the shared machinery: GEO table reading, raw-count recovery,
+Benjamini–Hochberg, exact sign-flip and label-swap nulls, the random gene-set null, GMT loading and
+signature scoring.
 
 ---
 
-## 11. Key references
+## 7. Relationship to the source publications
 
-1. Goldstein NB, et al. **Vitiligo non-responding lesions to narrow band UVB have intriguing cellular and molecular abnormalities that may prevent epidermal repigmentation.** *Pigment Cell & Melanoma Research*. 2024;37(3):378–390. [https://doi.org/10.1111/pcmr.13160](https://doi.org/10.1111/pcmr.13160) 
-2. Goldstein NB, et al. **Melanocyte Precursors in the Hair Follicle Bulge of Repigmented Vitiligo Skin Are Controlled by RHO-GTPase, KCTD10, and CTNNB1 Signaling.** *Journal of Investigative Dermatology*. 2021;141(3):638–647.e13. [https://doi.org/10.1016/j.jid.2020.07.016](https://doi.org/10.1016/j.jid.2020.07.016) 
-3. Shiu J, et al. **Multimodal analyses of vitiligo skin identify tissue characteristics of stable disease.** *JCI Insight*. 2022;7(13):e154585. [https://doi.org/10.1172/jci.insight.154585](https://doi.org/10.1172/jci.insight.154585) 
-4. Frisoli ML, Essien K, Harris JE. **Vitiligo: Mechanisms of Pathogenesis and Treatment.** *Annual Review of Immunology*. 2020;38:621–648. [https://doi.org/10.1146/annurev-immunol-100919-023531](https://doi.org/10.1146/annurev-immunol-100919-023531) 
-5. Liu L, et al. **The IFN-γ–CXCL9/CXCL10–CXCR3 axis in vitiligo: Pathological mechanism and treatment.** *European Journal of Immunology*. 2024;54(4):2250281. [https://doi.org/10.1002/eji.202250281](https://doi.org/10.1002/eji.202250281) 
+This repository documents an **independent reanalysis** of public data. It is not affiliated with
+the original authors, and all data remain attributed to their submitters.
+
+Two points of difference are worth stating plainly for anyone comparing numbers:
+
+- **The lesional-cohort DEG counts do not match the publication exactly.** Under the paper's stated
+  design with edgeR's default filter, the deposited RSEM matrix gives 51 genes for lesional vs
+  non-lesional where the paper reports 40. The filter sensitivity grid (step 4) shows no
+  combination of documented choices reaching 40. The most likely remaining source is the count
+  matrix itself: the paper describes feature counts while GEO deposits RSEM gene counts, which
+  apportions multi-mapping reads probabilistically and returns non-integer estimates. The matrix
+  analysed in the paper is not deposited, so this is described as a **reanalysis, not a
+  reproduction**.
+- **Statistics run on Ensembl IDs**; gene symbols are attached for display only, from
+  `data/annotation/ensembl_to_symbol.csv.gz`. The source paper used Ensembl release 112; this table
+  derives from a GEO annotation column and should be replaced with release 112 for exact label
+  agreement. Mapping affects labels, not p-values.
 
 ---
 
-## Project status
+## 8. References
 
-**Current stage:** Planning and dataset prioritisation.
+1. Goldstein NB, et al. **Vitiligo non-responding lesions to narrow band UVB have intriguing
+   cellular and molecular abnormalities that may prevent epidermal repigmentation.** *Pigment Cell
+   & Melanoma Research* 2024;37(3):378–390. <https://doi.org/10.1111/pcmr.13160>
+2. Berrevoet D, Belpaire A, Van Caelenberg E, Boone B, Cattebeke G, Gansemans Y, Callens E,
+   Deserranno K, Deforce D, Speeckaert R, Van Nieuwerburgh F. **Minimally invasive 1 mm skin
+   biopsies capture site-specific transcriptomic heterogeneity in vitiligo.** *Frontiers in
+   Immunology* 2026;17:1829996. <https://doi.org/10.3389/fimmu.2026.1829996>
+3. Shiu J, et al. **Multimodal analyses of vitiligo skin identify tissue characteristics of stable
+   disease.** *JCI Insight* 2022;7(13):e154585. <https://doi.org/10.1172/jci.insight.154585>
+4. Frisoli ML, Essien K, Harris JE. **Vitiligo: Mechanisms of Pathogenesis and Treatment.**
+   *Annual Review of Immunology* 2020;38:621–648.
+   <https://doi.org/10.1146/annurev-immunol-100919-023531>
+5. Liu L, et al. **The IFN-γ–CXCL9/CXCL10–CXCR3 axis in vitiligo: Pathological mechanism and
+   treatment.** *European Journal of Immunology* 2024;54(4):2250281.
+   <https://doi.org/10.1002/eji.202250281>
+6. Smyth GK. **Linear models and empirical Bayes methods for assessing differential expression in
+   microarray experiments.** *Statistical Applications in Genetics and Molecular Biology*
+   2004;3(1):Article 3.

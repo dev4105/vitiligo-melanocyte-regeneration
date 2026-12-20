@@ -1,0 +1,85 @@
+LIMITATIONS of the GSE311770 pathway annotation (06b)
+==========================================================
+
+BACKGROUND
+Enrichment is against the 15,612 genes that were tested and carry a symbol,
+not against all human genes. 2,104 Ensembl IDs in the edgeR output had no symbol
+in the annotation used here and are absent from every test; they include novel
+and non-coding loci, and one of them (ENSG00000283183) is among the strongest
+upregulated genes. A pathway test cannot see a gene it cannot name. The gene
+universe is also already filtered by expression (filterByExpr kept 15,642 of
+63,140), so these results describe genes expressed in skin, not the genome.
+
+CIRCULARITY
+A vitiligo lesion is DEFINED by absent melanocytes, so pigmentation enrichment
+restates the inclusion criterion. 20 of the 127 threshold-passing genes are melanocyte
+genes. Read the melanocyte-free stratum, not the whole-signature stratum.
+
+COMPOSITION
+Bulk biopsies differ in more than melanocyte content. The haemoglobin complex
+is enriched (HBA1, HBA2, HBM; 3/5, BH 2.0e-03), indicating different vascular or
+blood content between sampling sites. This was tested directly: haemoglobin
+explains R^2 = 0.126 of the T-cell score change (p = 0.089) and the T-cell
+depletion survives adjusting for it (intercept -0.640). But no bulk test can
+separate a change in cell-type PROPORTION from a change in per-cell
+transcription. The reduced T-cell signal is consistent with fewer T cells
+present, which is the most likely reading, and says nothing about the activation
+state of the T cells that remain. Single-cell or deconvolution data is needed.
+
+GSEA COVERAGE
+GO Biological Process (10,461 sets) was EXCLUDED from the GSEA: at any usable
+permutation count it exhausted the machine's memory and the process was killed.
+GSEA therefore covers 3,018 sets from Hallmark, KEGG, Reactome,
+WikiPathways, BioCarta, PID and SenMayo only. GO BP IS included in the ORA
+above. Terms unique to GO BP were not scored by GSEA.
+
+ANNOTATION BIAS
+GO, Reactome and KEGG describe well-studied genes far better than obscure ones,
+so enrichment partly tracks study effort. Immune and pigmentation pathways are
+among the best-annotated in the databases, which is a reason for caution about
+exactly the two signals reported here. Sets were resized to their membership
+among tested genes, so a nominally large set can be a handful of genes here.
+
+DESIGN
+The paired model is the better analysis but is NOT what the source publication
+ran: on the three within-patient contrasts the published DEG counts match an
+unpaired model (total deviation 30 across the three) and not a paired one
+(deviation 159). Results here differ from the paper's by design.
+
+COVARIATES
+Age and sex are absent from GEO and cannot be adjusted; the paper reports that
+patients and controls differ in both. Plate was recovered from the sample names
+and is mildly unbalanced (chi-square p = 0.28); it is not adjusted in this
+contrast because the paired model already blocks on patient.
+
+COMPETITIVE NULL
+Empirical p-values against random gene lists of the same size:
+  down in lesional [whole]                  190 hits, random median 0, p = 0.0000
+  down in lesional [melanocyte-only]         69 hits, random median 0, p = 0.0000
+  down in lesional [melanocyte-free]        186 hits, random median 0, p = 0.0000
+  up in lesional [whole]                      9 hits, random median 0, p = 0.0000
+  up in lesional [melanocyte-free]            9 hits, random median 0, p = 0.0005
+  both directions [whole]                   159 hits, random median 0, p = 0.0000
+  both directions [melanocyte-only]          69 hits, random median 0, p = 0.0000
+  both directions [melanocyte-free]         116 hits, random median 0, p = 0.0000
+
+Every stratum passes decisively: arbitrary lists give a median of zero
+significant sets. This is the OPPOSITE of script 06's result on GSE256271, where
+the real candidate list gave FEWER hits than random lists. The difference is
+sample size and dropout, not biology.
+
+CONVERGENCE - A NEGATIVE RESULT
+An earlier claim that keratinization appears independently in GSE311770 and
+GSE256271 was made by comparing top-hit lists by eye and is RETRACTED. Across
+974 sets scored in both datasets the NES correlation is r = +0.196, and
+1 set reaches FDR < 0.25 in both. REACTOME_KERATINIZATION scores
+NES +1.85 (FDR 0.105) in GSE256271 but NES +0.91 (FDR 0.825) in GSE311770.
+HRNR is genuinely the strongest upregulated gene in GSE311770 (+4.28, FDR 0.011)
+but is an isolated gene, not a replicating programme.
+
+INTERPRETATION NOT SETTLED BY THESE DATA
+The reduced immune signal in lesional and in non-responding skin has two
+readings that no analysis here can separate: a burnt-out lesion whose antigen
+and infiltrate are gone, or a permissive inflammatory microenvironment that
+failed lesions have lost. Lesion duration and disease-activity scores are
+absent from both GEO series and are required to distinguish them.
