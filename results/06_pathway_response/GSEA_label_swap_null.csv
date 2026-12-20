@@ -1,0 +1,9 @@
+config,sets_nominal_p<0.05,sets_FDR<0.25
+OBSERVED,12,3
+swap P4,10,5
+swap P3,8,3
+"swap P3,4",3,1
+swap P2,12,7
+"swap P2,4",9,4
+"swap P2,3",12,3
+"swap P2,3,4",5,1

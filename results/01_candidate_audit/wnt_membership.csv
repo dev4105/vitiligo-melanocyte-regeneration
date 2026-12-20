@@ -1,0 +1,11 @@
+gene,in_curated_WNT_set,sets
+PLGLB2,False,
+VOPP1,False,
+PPP1R3C,False,
+CSNK1G3,False,
+PDE4B,False,
+EHMT2,False,
+PLA2G12A,False,
+MAML1,True,HALLMARK_WNT_BETA_CATENIN_SIGNALING
+ZNF488,False,
+SLC25A24,False,

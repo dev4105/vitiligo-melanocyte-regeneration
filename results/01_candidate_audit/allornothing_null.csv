@@ -1,0 +1,9 @@
+config,exclusive_group1,exclusive_group2,total
+OBSERVED,4,22,26
+swap P4,21,1,22
+swap P3,2,36,38
+"swap P3,4",11,3,14
+swap P2,0,14,14
+"swap P2,4",19,6,25
+"swap P2,3",4,22,26
+"swap P2,3,4",14,2,16
