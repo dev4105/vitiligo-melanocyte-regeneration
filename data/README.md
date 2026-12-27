@@ -38,7 +38,7 @@ counts per library and the source files they were split from.
 
 | Library | Sets |
 |---|---:|
-| GO_BP | 10,461 |
+| GO (7,647 biological process, 1,799 molecular function, 1,015 cellular component) | 10,461 |
 | Reactome | 1,692 |
 | WikiPathways | 791 |
 | BioCarta | 292 |

@@ -1,8 +1,8 @@
 """
 02_build_sample_sheet.py  -  build and verify the GSE311770 sample sheet.
 
-This exists because the sample sheet is where script 02 originally went wrong,
-twice, and both failures were silent.
+Every later step reads this sheet, and a mislabelled sample would not raise an
+error anywhere downstream, so the labels are checked here.
 
 What it recovers from the count-matrix column names
 ---------------------------------------------------
@@ -42,8 +42,10 @@ The script asserts the group sizes against the published design (24 lesional,
 they do not match, so this class of bug cannot pass silently again.
 
 Usage
-  python 02_build_sample_sheet.py --counts GSE311770_....tsv.gz \\
-         --geo-meta GSE311770_geo_sample_metadata.csv --out sample_sheet.csv
+  python 02_build_sample_sheet.py \\
+      --counts ../data/GSE311770_rsem_gene_counts.tsv.gz \\
+      --geo-meta ../data/GSE311770_geo_sample_metadata.csv \\
+      --out ../data/GSE311770_sample_sheet.csv
 """
 
 from __future__ import annotations

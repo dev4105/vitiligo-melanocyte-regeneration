@@ -16,6 +16,10 @@ not a basis for a predictor.
 no repigmentation response. The link between "what a lesion looks like" and "whether it recovers"
 rests entirely on transferring a signature into the four-pair cohort.
 
+**One patient carries that link.** Patient 1 supplies 76% of the melanocyte-free signature's excess over
+detection-matched random lists. Without that patient the result is gone (p = 0.23), and it is not
+significant in genes detected in every sample (p = 0.10). See step 9.
+
 **Post-treatment sampling only.** The response cohort was sampled after NB-UVB. The permissive-
 microenvironment hypothesis predicts that *pre-treatment* immune tone predicts response, which these
 data cannot test.
@@ -33,12 +37,13 @@ The cohorts differ in **tissue compartment** (FFPE epidermal scrape vs 1 mm full
 
 An epidermal scrape largely **excludes dermal infiltrate**, so comparing immune content between the
 two is comparing intraepidermal lymphocytes against whole-skin immune content. Agreement in
-direction is worth something, but it is **convergence, not replication**, and this repository does
-not describe it as replication anywhere.
+direction would be **convergence, not replication**. At pathway level even that is weak: enrichment scores
+correlate at r = +0.19 and one set passes FDR < 0.25 in both.
 
 Scrape depth and epidermal yield also vary between samples, which supplies a mundane alternative
-reading of the response-cohort immune result. Per-sample detection rates range from 0.339 to 0.596;
-the one patient with a large drop (0.592 → 0.339) is consistent with a thinner scrape.
+reading of the response-cohort result. Samples detect between 43% and 75% of the genes seen in the cohort.
+Patient 4's non-responding lesion detects 43% against 75% for the responding one, consistent with a thinner
+scrape, which lowers almost every gene in that comparison.
 
 ---
 
@@ -50,14 +55,15 @@ about the activation state of the cells that remain. Distinguishing these needs 
 spatial data or a deconvolution step.
 
 **Composition varies in more than melanocytes.** Haemoglobin genes move strongly in the lesional
-contrast, indicating differing vascular or blood content between sampling sites. This was tested
-directly (R² = 0.126, p = 0.089; the immune effect survives adjustment) but bulk data cannot
-eliminate it.
+contrast, indicating differing vascular or blood content between sampling sites. Haemoglobin change explains
+18% of the per-patient immune change (p = 0.042). Most of the immune drop remains after adjustment (−0.52,
+p = 0.001), but bulk data cannot eliminate this confound.
 
-**Unnamed genes are invisible to pathway tests.** 2,104 Ensembl IDs in the differential expression
-output have no symbol in the annotation table used and are absent from every enrichment test —
-including ENSG00000283183, one of the strongest upregulated genes. A pathway test cannot see a gene
-it cannot name.
+**Unnamed genes are invisible to pathway tests.** 1,210 tested genes have no symbol in the annotation table
+used and are absent from every enrichment test. Four of them pass both thresholds.
+
+**Weakly expressed genes are not tested.** The expression filter removes CXCL9, CXCL13, GZMB, TYR and HRNR
+from the gene-level results. Panels in step 8 are scored on the unfiltered matrix and include them.
 
 **Annotation bias.** GO, Reactome and KEGG describe well-studied genes far better than obscure ones,
 so enrichment partly tracks research effort. Immune and pigmentation pathways are among the
@@ -77,9 +83,12 @@ gene list is more extreme than arbitrary lists of its size. The exact sign-flip 
 individual patient pairs show the effect. A strong result on one says nothing about the other, and
 both are reported separately throughout `docs/RESULTS.md`.
 
-**GO Biological Process is excluded from the step-7 GSEA** for memory reasons (10,461 sets exhausted
-available memory at any usable permutation count). It is included in the over-representation
-analysis. Terms unique to GO BP were not scored by GSEA.
+**GO is excluded from the step-7 GSEA** for memory reasons (10,461 sets). It is included in the
+over-representation analysis.
+
+**Gene-set choices are ours.** The marker panels, the melanocyte gene list and the name patterns that define
+"immune" and "proliferation" sets were written by hand. They are in `scripts/common.py` and
+`scripts/07_pathway_annotation_disease.py`.
 
 **Enrichment is against expressed genes, not the genome.** The background is the genes actually
 tested after filtering, so these results describe genes expressed in skin.
@@ -112,8 +121,8 @@ an inference and not metadata.
 ## Interpretation
 
 A gene signature is evidence of an expression pattern, not of a causal mechanism or a clinical
-outcome. The central finding — that a lesion, and a failed lesion especially, is immunologically
-quiet — has two readings that no analysis here separates:
+outcome. The finding that a lesion is immunologically quiet has two readings that no analysis here
+separates. That failed lesions are quieter still is not established.
 
 1. the antigen is gone and the infiltrate has resolved, with non-responding lesions simply being the
    oldest; or

@@ -1,56 +1,46 @@
 # 03_differential_expression.R
 #
-# A faithful edgeR differential expression of the GSE311770 differential expression, to sit
-# beside the exploratory 02_disease_vs_healthy.py rather than replace it.
+# edgeR differential expression of GSE311770.
 #
-# WHY THIS EXISTS
-# ---------------
-# Script 02 used library-size CPM, log2(CPM+1) and a limma-trend style moderated
-# t-test. The published analysis (Berrevoet et al., medRxiv 2025.11.21.25340665)
-# used edgeR v4.2.2 with TMM normalization, Benjamini-Hochberg correction and
-# thresholds of Padj < 0.05 AND |log2FC| >= 1. Those are different pipelines and
-# should not be presented as the same thing.
+# WHAT THE SOURCE PAPER STATES (Berrevoet et al. 2026, Front Immunol 17:1829996)
+# ------------------------------------------------------------------------------
+#   edgeR v4.2.2, TMM, Benjamini-Hochberg, Padj < 0.05 and |log2FC| >= 1, and for
+#   the within-patient comparisons a paired design:
+#       design <- model.matrix(~patient_id + group)
+#   It does not state the gene filter, the test function, or the model used for
+#   the three comparisons against healthy controls.
 #
-# WHAT THE PAPER DOES AND DOES NOT SAY
-# ------------------------------------
-#   stated:     edgeR v4.2.2, TMM, BH, Padj < 0.05 and |log2FC| >= 1,
-#               STAR to GRCh38 Ensembl release 112
-#   NOT stated: the design formula, and the gene filtering
+# MODELS
+# ------
+#   paired          ~ patient + tissue        three within-patient contrasts
+#   unpaired        ~ 0 + tissue              all six contrasts
+#   plate_adjusted  ~ 0 + tissue + plate      sensitivity check
+# Controls gave one biopsy each, so they have no patient to block on and the
+# paired design cannot apply to them.
 #
-# So a paired design with patient as a blocking factor is an inference, not a
-# documented fact. It also cannot apply to the three comparisons against healthy
-# controls, because controls are unrelated people with no patient to block on:
-# a ~patient + group model there is rank-deficient. This script therefore runs
-# BOTH a paired and an unpaired model for the three within-patient comparisons
-# and reports which one reproduces the published counts.
+# FILTER
+# ------
+# filterByExpr(group = tissue) at every call. The design= form reads a minimum
+# group size off the patient coefficients of a paired design and lets through
+# thousands of barely expressed genes; script 04 uses group= as well, so the two
+# steps test the same genes.
 #
-# SAMPLE SHEET
-# ------------
-# Built by 02_build_sample_sheet.py from the count-matrix column names and
-# checked against the GEO sample titles. Two things it fixes:
-#   * VP-008_01 and VP-008-01-X are SEPARATE subjects in GEO, not one patient
-#     with a suffix. Keeping them apart gives 28 vitiligo patients, which is the
-#     number the paper reports. The earlier parser merged them and then silently
-#     dropped the duplicate rows.
-#   * The leading index and trailing well position in each column name encode
-#     two 96-well plates, filled in opposite directions (plate 1 from column 12
-#     downward, plate 2 from column 1 upward). This recovers a batch variable
-#     that is not in the GEO metadata and that the paper does not model.
+# SAMPLE SHEET AND COVARIATES
+# ---------------------------
+# Built by 02_build_sample_sheet.py. Plate is recovered from the sample names.
+# Age and sex are not in the public metadata and cannot be adjusted for; the
+# paper reports that patients and controls differ in both.
 #
-# COVARIATES
-# ----------
-# GEO carries only "tissue: skin" per sample. Age and sex are NOT in the public
-# metadata, so they cannot be adjusted for here. The paper's own Table 1 reports
-# that patients and controls differ in age and sex, and the paper does not
-# adjust for either. Plate CAN be recovered and is tested as a sensitivity
-# analysis.
-#
-# OUTPUT
-#   results/03_differential_expression/DE_<contrast>_<model>.csv    full results per contrast per model
-#   results/03_differential_expression/summary.csv                  DEG counts vs the published counts
+# OUTPUT (all in <outdir>)
+#   DE_<contrast>_<model>.csv.gz           keyed by Ensembl ID
+#   DE_<contrast>_<model>_symbols.csv.gz   keyed by gene symbol, one row a gene;
+#                                          scripts 05 and 07 read these
+#   summary.csv                            DEG counts beside the published ones
+#   plotted by plots/plot_03_differential_expression.py
 #
 # Usage
-#   Rscript 03_differential_expression.R <counts.tsv.gz> <sample_sheet.csv> <outdir>
+#   Rscript 03_differential_expression.R <counts.tsv.gz> <sample_sheet.csv> \
+#           <outdir> <ensembl_to_symbol.csv.gz>
 
 suppressPackageStartupMessages({
   library(edgeR)
@@ -60,7 +50,46 @@ args <- commandArgs(trailingOnly = TRUE)
 counts_file <- args[1]
 sheet_file  <- args[2]
 outdir      <- if (length(args) >= 3) args[3] else "results/03_differential_expression"
+annot_file  <- if (length(args) >= 4) args[4] else "../data/annotation/ensembl_to_symbol.csv.gz"
 dir.create(outdir, showWarnings = FALSE, recursive = TRUE)
+
+# Ensembl -> symbol map, for the display copies written beside each table.
+# All statistics stay on Ensembl IDs; symbols are labels only. Scripts 05 and 07
+# read the *_symbols.csv.gz copies, so without this step the pipeline stops here.
+ens2sym <- NULL
+if (file.exists(annot_file)) {
+  m <- read.csv(gzfile(annot_file), stringsAsFactors = FALSE)
+  m <- m[!duplicated(m$ensembl_id), ]
+  ens2sym <- setNames(m$gene_symbol, m$ensembl_id)
+  cat(sprintf("   annotation: %d Ensembl -> symbol pairs\n", length(ens2sym)))
+} else {
+  # Steps 5 and 7 cannot run without the symbol tables, so stop here and say so
+  # rather than let the pipeline fail two steps later.
+  stop(sprintf("no annotation table at %s (4th argument)", annot_file))
+}
+
+# Write an edgeR table twice: by Ensembl ID, and a symbol-keyed copy in the
+# column layout scripts 05 and 07 expect (log2FC, pvalue, padj_BH). Where several
+# Ensembl IDs carry one symbol the most significant row is kept, so no gene is
+# silently merged.
+write_de <- function(tt, stem) {
+  sym <- unname(ens2sym[sub("\\..*$", "", tt$gene)])
+  gz <- gzfile(file.path(outdir, paste0(stem, ".csv.gz")), "w")
+  write.csv(cbind(tt, symbol = sym), gz, row.names = FALSE)
+  close(gz)
+  ok  <- !is.na(sym) & nzchar(sym)
+  s   <- tt[ok, ]
+  s$symbol <- sym[ok]
+  s <- s[order(s$PValue), ]
+  s <- s[!duplicated(s$symbol), ]
+  out <- data.frame(row.names = s$symbol,
+                    log2FC = s$logFC, pvalue = s$PValue, padj_BH = s$FDR,
+                    mean_log2cpm = s$logCPM, ensembl = s$gene)
+  gz <- gzfile(file.path(outdir, paste0(stem, "_symbols.csv.gz")), "w")
+  write.csv(out, gz)
+  close(gz)
+  invisible(NULL)
+}
 
 FDR_CUT <- 0.05
 LFC_CUT <- 1
@@ -96,7 +125,9 @@ cat("\n=== Model A: unpaired, ~0 + tissue (all 105 samples) ===\n")
 y <- DGEList(counts = round(as.matrix(cnt)), group = ss$tissue)
 design <- model.matrix(~ 0 + tissue, data = ss)
 colnames(design) <- levels(ss$tissue)
-keep <- filterByExpr(y, design = design)
+# group=, not design=: see FILTER in the header. On the paired lesional vs
+# non-lesional contrast design= kept 17,744 genes where group= keeps 13,918.
+keep <- filterByExpr(y, group = ss$tissue)
 cat(sprintf("   filterByExpr keeps %d of %d genes\n", sum(keep), length(keep)))
 y <- y[keep, , keep.lib.sizes = FALSE]
 y <- normLibSizes(y, method = "TMM")
@@ -111,8 +142,7 @@ run_contrast <- function(fit, cmat, name, model, genes_universe) {
   tt$gene <- rownames(tt)
   sig <- sum(tt$FDR < FDR_CUT & abs(tt$logFC) >= LFC_CUT)
   up  <- sum(tt$FDR < FDR_CUT & tt$logFC >= LFC_CUT)
-  write.csv(tt, file.path(outdir, sprintf("DE_%s_%s.csv", name, model)),
-            row.names = FALSE)
+  write_de(tt, sprintf("DE_%s_%s", name, model))
   data.frame(contrast = name, model = model, genes_tested = genes_universe,
              DEG = sig, up = up, down = sig - up)
 }
@@ -151,7 +181,7 @@ for (p in list(c("lesional", "non_lesional"),
   cat(sprintf("   %-34s %d patients with both tissues\n", nm, length(both)))
   ysub <- DGEList(counts = round(as.matrix(cnt[, sub$sample])), group = sub$tissue)
   dsub <- model.matrix(~ patient + tissue, data = sub)
-  ksub <- filterByExpr(ysub, design = dsub)
+  ksub <- filterByExpr(ysub, group = sub$tissue)   # group=, see note above
   ysub <- ysub[ksub, , keep.lib.sizes = FALSE]
   ysub <- normLibSizes(ysub, method = "TMM")
   ysub <- estimateDisp(ysub, dsub)
@@ -162,8 +192,7 @@ for (p in list(c("lesional", "non_lesional"),
   tt$gene <- rownames(tt)
   sig <- sum(tt$FDR < FDR_CUT & abs(tt$logFC) >= LFC_CUT)
   up  <- sum(tt$FDR < FDR_CUT & tt$logFC >= LFC_CUT)
-  write.csv(tt, file.path(outdir, sprintf("DE_%s_paired.csv", nm)),
-            row.names = FALSE)
+  write_de(tt, sprintf("DE_%s_paired", nm))
   res[[length(res) + 1]] <- data.frame(contrast = nm, model = "paired",
                                        genes_tested = sum(ksub), DEG = sig,
                                        up = up, down = sig - up)
@@ -173,7 +202,7 @@ for (p in list(c("lesional", "non_lesional"),
 cat("\n=== Model C: unpaired + plate (sensitivity to the recovered batch) ===\n")
 design_p <- model.matrix(~ 0 + tissue + plate, data = ss)
 colnames(design_p) <- c(levels(ss$tissue), "plate_2")
-keep_p <- filterByExpr(DGEList(round(as.matrix(cnt))), design = design_p)
+keep_p <- filterByExpr(DGEList(round(as.matrix(cnt))), group = ss$tissue)
 yp <- DGEList(counts = round(as.matrix(cnt))[keep_p, ], group = ss$tissue)
 yp <- normLibSizes(yp, method = "TMM")
 yp <- estimateDisp(yp, design_p)
@@ -189,8 +218,7 @@ for (p in pairs) {
   tt$gene <- rownames(tt)
   sig <- sum(tt$FDR < FDR_CUT & abs(tt$logFC) >= LFC_CUT)
   up  <- sum(tt$FDR < FDR_CUT & tt$logFC >= LFC_CUT)
-  write.csv(tt, file.path(outdir, sprintf("DE_%s_plate_adjusted.csv", nm)),
-            row.names = FALSE)
+  write_de(tt, sprintf("DE_%s_plate_adjusted", nm))
   res[[length(res) + 1]] <- data.frame(contrast = nm, model = "plate_adjusted",
                                        genes_tested = sum(keep_p), DEG = sig,
                                        up = up, down = sig - up)

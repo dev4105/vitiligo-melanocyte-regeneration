@@ -7,15 +7,15 @@ Contents
   loading        read_gse_table, recover_raw_counts, collapse_to_symbols
   statistics     moderated_t (limma-style empirical Bayes), bh, signflip_p,
                  paired_moderated, group_moderated
-  nulls          flip_configs, label_swap_null, random_set_null
+  nulls          flip_configs, label_swap_null, random_set_null, stable_seed
+  gene lists     MELANOCYTE_GENES, MARKER_PANELS (one copy, used by every script)
   gene sets      read_gmt, load_gene_sets, score_signature
   plotting       PALETTE and style_axes (colours validated for colour-vision
                  deficiency; see the project README)
 
-Why a moderated t-test rather than DESeq2 in most places: these cohorts are
-small and paired, and the moderated test on log2 values is well behaved at
-n = 4-6 pairs. Where raw counts exist and the cohort is large (GSE311770),
-the scripts use DESeq2 via pydeseq2 instead and say so.
+Which test is used where: the 4-pair cohort (GSE256271) is ranked with a
+moderated t-test on log2 values, which is well behaved at that size. The large
+cohort (GSE311770) has raw counts and is tested with edgeR in script 03.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from __future__ import annotations
 import gzip
 import itertools
 import re
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -52,6 +53,52 @@ def style_axes(ax):
     ax.tick_params(colors=INK2, labelsize=8)
     ax.grid(color=GRID, linewidth=0.6)
     ax.set_axisbelow(True)
+
+
+# --------------------------------------------------------------------------
+# Gene lists. Each is written once, here, so that no two scripts can disagree.
+# --------------------------------------------------------------------------
+# Genes whose level in bulk skin mostly reports how many melanocytes are present.
+MELANOCYTE_GENES = {
+    "TYR", "TYRP1", "DCT", "PMEL", "MLANA", "MITF", "KIT", "SOX10", "PAX3",
+    "EDNRB", "MC1R", "OCA2", "SLC45A2", "GPR143", "TRPM1", "SLC24A5", "PCSK2",
+    "BCAN", "PLP1", "LGI3", "CAPN3", "VEPH1", "KIF1A", "RAB38", "GPNMB",
+    "MLPH", "RAB27A", "SLC24A4", "APOD", "S100B", "CDH19", "ERBB3", "PLEKHB1",
+    "ATP10A", "GJB1", "SCN7A", "COL9A3",
+}
+
+# Marker panels scored per patient by scripts 08 and 09.
+MARKER_PANELS = {
+    "melanocyte": ["TYR", "TYRP1", "DCT", "PMEL", "MLANA", "MITF", "KIT", "SOX10",
+                   "OCA2", "TRPM1", "SLC24A5"],
+    "immune / IFN": ["CXCL9", "CXCL10", "CXCL11", "CXCL13", "STAT1", "IRF1", "GZMB",
+                     "CD8A", "CD3G", "CD247", "CD28", "KLRD1", "TIGIT", "CD226",
+                     "C1QB", "IL32", "GBP4", "GBP5", "WARS", "TNFRSF1B"],
+    "proliferation": ["MKI67", "MYC", "E2F1", "CCNB1", "CDK1", "PCNA", "TOP2A",
+                      "AURKA", "BUB1", "CCNA2", "MCM2", "RRM2"],
+    "bulge stem cell": ["KRT15", "KRT19", "SOX9", "LHX2", "NFATC1", "CD200", "LGR5",
+                        "LGR6", "CD34", "FZD1"],
+    "HF structure": ["KRT25", "KRT27", "KRT28", "KRT31", "KRT32", "KRT33A", "KRT35",
+                     "KRT71", "KRT75", "KRT85", "DSG4", "TCHH", "LGALS7", "SHH",
+                     "GLI1", "WNT10B", "MSX2", "HOXC13"],
+    "adhesion / BM": ["ITGB1", "ITGA6", "ITGA3", "COL4A1", "COL4A2", "LAMA3", "LAMB3",
+                      "LAMC2", "COL17A1", "CD151", "DST", "PLEC"],
+    "Notch": ["NOTCH1", "NOTCH2", "HES1", "HEY1", "JAG1", "DLL1", "DLK2", "DLX1",
+              "MAML1", "RBPJ"],
+    "KC differentiation": ["KRT1", "KRT10", "FLG", "LOR", "IVL", "TGM1", "TGM3",
+                           "HRNR", "SPRR1B", "CASP14"],
+    "senescence": ["CDKN1A", "CDKN2A", "GLB1", "IL6", "IL1B", "SERPINE1", "TP53"],
+    "WNT": ["WNT5A", "AXIN2", "LEF1", "TCF7", "CTNNB1", "DKK1", "DKK3", "SFRP1",
+            "WIF1", "DACT1"],
+    "PDE": ["PDE4B", "PDE4A", "PDE4D", "PDE3B", "PDE1B", "PDE7A", "PDE8A"],
+    "haemoglobin": ["HBA1", "HBA2", "HBM", "HBB", "HBD", "ALAS2", "AHSP", "SLC4A1"],
+}
+for _name, _genes in MARKER_PANELS.items():
+    assert len(_genes) == len(set(_genes)), f"duplicate gene in panel {_name}"
+
+# Gene-set names use underscores, and "_" is a word character, so \bWNT\b never
+# matches KEGG_WNT_SIGNALING_PATHWAY. Match on underscore boundaries instead.
+WNT_SET_PATTERN = r"(?:^|_)WNT(?:_|\d|$)|CATENIN"
 
 
 # --------------------------------------------------------------------------
@@ -272,23 +319,68 @@ def label_swap_null(D, A, stat_fn, trend=True):
     return pd.DataFrame(rows)
 
 
-def random_set_null(diff_matrix, genes, n_random=20000, seed=0):
+def stable_seed(label):
+    """A seed from a string that is the same in every run.
+
+    Python's own hash() of a string changes from one process to the next, so a
+    null seeded with it can never be reproduced.
+    """
+    return zlib.crc32(str(label).encode()) % 2**31
+
+
+def zscore_differences(L, D):
+    """Per-gene paired differences divided by that gene's SD across samples.
+
+    This puts the differences on the scale score_signature uses, so the mean of
+    a gene set here equals the difference of its signature scores exactly.
+    Genes that never vary carry no information and are dropped.
+    """
+    sd = L.std(axis=1)
+    keep = sd > 0
+    return D.loc[keep].div(sd[keep], axis=0)
+
+
+def random_set_null(diff_matrix, genes, n_random=20000, seed=0, strata=None):
     """Compare a gene set's mean difference with random sets of the same size.
 
     Answers: is this set's shift larger than you would get from any arbitrary
     set of the same size drawn from the same genes? Ignores gene-gene
     correlation, so it is optimistic; treat it as a floor, not a proof.
+
+    The result is on whatever scale diff_matrix is on. With strata (a Series of
+    bin labels per gene) each random set copies the gene set's own make-up over
+    those bins, which is how a detection-matched null is drawn.
+
+    Returns (observed, p, n_genes, null_draws). p = (1 + hits) / (1 + draws), so
+    it can never be reported as zero.
     """
     rng = np.random.default_rng(seed)
-    genes = [g for g in genes if g in diff_matrix.index]
+    genes = [g for g in dict.fromkeys(genes) if g in diff_matrix.index]
     if not genes:
-        return np.nan, np.nan, 0
-    obs = float(diff_matrix.loc[genes].values.mean())
-    pool = np.array(diff_matrix.index)
-    null = np.array([diff_matrix.loc[rng.choice(pool, len(genes), replace=False)]
-                     .values.mean() for _ in range(n_random)])
-    p = max(float(np.mean(np.abs(null) >= abs(obs))), 1 / n_random)
-    return obs, p, len(genes)
+        return np.nan, np.nan, 0, np.array([])
+    row_mean = diff_matrix.mean(axis=1)
+    obs = float(row_mean[genes].mean())
+    vals = row_mean.values
+    null = np.zeros(n_random)
+    if strata is None:
+        for i in range(n_random):
+            null[i] = vals[rng.choice(len(vals), len(genes), replace=False)].mean()
+    else:
+        s = strata.reindex(diff_matrix.index)
+        need = s[genes].value_counts()
+        pools = {b: np.flatnonzero(s.values == b) for b in need.index}
+        for i in range(n_random):
+            null[i] = sum(vals[rng.choice(pools[b], k, replace=False)].sum()
+                          for b, k in need.items()) / len(genes)
+    p = (1 + int(np.sum(np.abs(null) >= abs(obs)))) / (1 + n_random)
+    return obs, p, len(genes), null
+
+
+def histogram_table(draws, observed, bins=60):
+    """Binned null draws, so a plot can be redrawn without re-running the null."""
+    lo, hi = min(draws.min(), observed), max(draws.max(), observed)
+    n, edges = np.histogram(draws, bins=bins, range=(lo, hi))
+    return pd.DataFrame({"left": edges[:-1], "right": edges[1:], "draws": n})
 
 
 # --------------------------------------------------------------------------
@@ -302,7 +394,7 @@ def read_gmt(path):
         for line in fh:
             parts = line.rstrip("\n").split("\t")
             if len(parts) > 2:
-                sets[parts[0]] = [g.upper() for g in parts[2:] if g]
+                sets[parts[0]] = list(dict.fromkeys(g.upper() for g in parts[2:] if g))
     return sets
 
 

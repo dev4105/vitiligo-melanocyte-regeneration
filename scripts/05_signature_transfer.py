@@ -1,55 +1,68 @@
 """
-05_signature_transfer.py  -  Task 4: do the disease and treatment signatures
-carry over into lesions that fail to repigment?
+05_signature_transfer.py  -  does the lesional signature carry over into lesions
+that fail to repigment?
 
-This is the step that makes the project more than three separate re-analyses.
-The three cohorts cannot be merged: different patients, different platforms,
-different tissue compartments. What can travel between them is a SIGNATURE -
-a gene list with a direction - scored per sample.
+The two cohorts cannot be merged: different patients, platforms and tissue
+compartments. What can travel between them is a SIGNATURE - a gene list with a
+direction - scored per sample.
 
 The test
 --------
-From GSE311770 (script 02) we have genes that go down, and genes that go up,
-in lesional vitiligo skin relative to the patient's own non-lesional skin.
-If non-responding lesions are "still diseased" while responding lesions have
-recovered, then in GSE256271 the disease signature should be MORE pronounced
-in the non-responding lesion of each patient.
+GSE311770 (script 03) gives genes that go down, and genes that go up, in lesional
+skin relative to the same patient's non-lesional skin. Each list is scored in
+GSE256271, and the non-responding lesion is compared with the responding lesion
+of the same patient.
 
 The problem this script is built around
 ---------------------------------------
-The vitiligo disease signature is dominated by melanocyte genes, because the
-defining feature of a lesion is that its melanocytes are gone. A non-responding
-lesion is by definition still depigmented, so it still has fewer melanocytes.
-Finding "the disease signature is stronger in non-responding lesions" would
-therefore be guaranteed, and would say nothing about mechanism.
+The lesional signature is dominated by melanocyte genes, because a lesion is
+defined by missing melanocytes. A non-responding lesion is still depigmented, so
+it has fewer melanocytes by definition, and "the signature is stronger in
+non-responding lesions" would be guaranteed. Every signature is therefore scored
+three ways: whole, melanocyte-only, and melanocyte-free. Only the third can say
+something that counting melanocytes does not.
 
-So every signature is scored THREE ways:
-  whole            the signature as it comes
-  melanocyte-only  only its melanocyte/pigmentation genes
-  melanocyte-free  the signature with every melanocyte gene removed
-Only the third can tell you something that melanocyte counting does not.
+Two tests that answer different questions
+-----------------------------------------
+  signflip_p     exact sign-flip over the 4 patients. Do patients show it?
+                 The smallest attainable value is 0.125.
+  random_set_p   is this list more extreme than arbitrary lists of its size?
+                 It says nothing about patients, and it is not a substitute.
 
-Each score is tested with:
-  exact sign-flip p over the 4 patient pairs (smallest attainable value 0.125)
-  a random-gene-set null of the same size, which asks whether this particular
-  gene list beats an arbitrary one
+One scale
+---------
+Every column of the result tables is on the z-score scale: a gene's paired
+difference divided by its SD over the 8 samples. The random-set null is run on
+the same quantity, so diff_NR_minus_R and random_set_p describe one statistic.
+The same test on raw log2 differences is kept apart, in its own file.
+
+Which genes enter the signature
+-------------------------------
+Only genes passing FDR (default 0.05) in script 03, at most --top-n per
+direction, duplicates collapsed to their most significant row.
 
 Inputs
 ------
-  --target       GSE256271 supplementary CSV(.gz)       (responding vs non-responding)
-  --disease-de   results/03_differential_expression/DE_lesional_vs_non_lesional_paired_symbols.csv.gz             (from script 03)
+  --target       GSE256271 table (responding vs non-responding)
+  --disease-de   DE_lesional_vs_non_lesional_paired_symbols.csv.gz (script 03)
   --gmt-dir      folder of .gmt gene set files
 
 Outputs (written to --out)
 --------------------------
-  04_signature_scores.csv        per-sample score for every signature
-  04_signature_tests.csv         the test table, the main result
-  04_melanocyte_decomposition.csv  whole vs melanocyte-only vs melanocyte-free
+  signature_tests.csv            every signature, z-score scale
+  melanocyte_decomposition.csv   whole vs melanocyte-only vs melanocyte-free
+  raw_log2_sensitivity.csv       the same null on raw log2 differences
+  signature_genes.csv            every signature gene with its per-patient change
+  signature_scores.csv           per-sample scores
+  random_set_null_hist.csv       binned null draws, for the plot
+  plotted by plots/plot_05_signature_transfer.py
 
 Usage
 -----
-  python 05_signature_transfer.py --target GSE256271_....csv.gz \
-         --disease-de results/03_differential_expression/DE_lesional_vs_non_lesional_paired_symbols.csv.gz --out results/05_signature_transfer/ --gmt-dir data/genesets/
+  python 05_signature_transfer.py \
+      --target ../data/GSE256271_normalized_expression.csv.gz \
+      --disease-de ../results/03_differential_expression/DE_lesional_vs_non_lesional_paired_symbols.csv.gz \
+      --gmt-dir ../data/genesets --out ../results/05_signature_transfer
 """
 
 from __future__ import annotations
@@ -62,15 +75,6 @@ import pandas as pd
 
 import common as C
 
-# Genes whose level in bulk skin mostly reports how many melanocytes are present.
-MELANOCYTE_GENES = {
-    "TYR", "TYRP1", "DCT", "PMEL", "MLANA", "MITF", "KIT", "SOX10", "PAX3",
-    "EDNRB", "MC1R", "OCA2", "SLC45A2", "GPR143", "TRPM1", "SLC24A5", "PCSK2",
-    "BCAN", "PLP1", "LGI3", "CAPN3", "VEPH1", "KIF1A", "RAB38", "GPNMB",
-    "MLPH", "RAB27A", "SLC24A4", "TYRP2", "SILV", "APOD", "S100B", "CDH19",
-    "ERBB3", "PLEKHB1", "MATP", "ATP10A", "GJB1", "SCN7A", "COL9A3",
-}
-
 
 def parse_args():
     ap = argparse.ArgumentParser(description=__doc__,
@@ -78,10 +82,14 @@ def parse_args():
     ap.add_argument("--target", required=True)
     ap.add_argument("--disease-de", required=True)
     ap.add_argument("--out", default="results/05_signature_transfer")
-    ap.add_argument("--gmt-dir", default=None)
+    ap.add_argument("--gmt-dir", required=True)
     ap.add_argument("--top-n", type=int, default=200,
                     help="genes per direction taken from the disease contrast")
     ap.add_argument("--n-random", type=int, default=20000)
+    ap.add_argument("--fdr", type=float, default=0.05,
+                    help="FDR threshold genes must pass to enter the signature")
+    ap.add_argument("--no-fdr-filter", action="store_true",
+                    help="rank by raw p-value only (reproduces the older, weaker behaviour)")
     return ap.parse_args()
 
 
@@ -98,33 +106,75 @@ def load_target(path):
     return values, counts, R, NR
 
 
-def signature_from_de(path, top_n):
-    """Take the strongest up and down genes from a differential expression table."""
+def signature_from_de(path, top_n, fdr=0.05, fdr_only=True):
+    """Take the strongest up and down genes from a differential expression table.
+
+    Ranking by raw p-value alone fills a signature with genes that no
+    multiple-testing correction would keep, and they then travel into the
+    transfer test as if they were real findings. So the default is to draw only
+    from genes passing FDR, capped at top_n per direction, and to say how many
+    were available. Duplicate symbols are collapsed to their most significant
+    row before anything is chosen.
+    """
     de = pd.read_csv(path, index_col=0)
     de = de.dropna(subset=["pvalue"]).sort_values("pvalue")
-    up = [g for g in de[de["log2FC"] > 0].index[:top_n]]
-    dn = [g for g in de[de["log2FC"] < 0].index[:top_n]]
+    n_raw = len(de)
+    de = de[~de.index.duplicated(keep="first")]      # keep the most significant row
+    if n_raw != len(de):
+        print(f"   collapsed {n_raw - len(de)} duplicate gene symbols")
+
+    pool = de
+    if fdr_only:
+        if "padj_BH" not in de.columns:
+            print("   WARNING: no padj_BH column; falling back to raw p-value ranking")
+        else:
+            pool = de[de["padj_BH"] < fdr]
+            print(f"   {len(pool):,} of {len(de):,} genes pass FDR < {fdr}")
+
+    up = list(dict.fromkeys(pool[pool["log2FC"] > 0].index[:top_n]))
+    dn = list(dict.fromkeys(pool[pool["log2FC"] < 0].index[:top_n]))
+    print(f"   signature: {len(up)} up, {len(dn)} down "
+          f"(cap {top_n} per direction)")
+    for lab, g in (("up", up), ("down", dn)):
+        if len(g) < 10:
+            print(f"   WARNING: only {len(g)} {lab} genes available - "
+                  f"that side of the signature is thin")
     return up, dn, de
 
 
-def test_signature(label, genes, Lg, D, R, NR, n_random, seed=0):
+def test_signature(label, genes, Lg, DZ, R, NR, n_random, seed=0):
     """Score a gene set per sample and test it across the 4 patient pairs."""
-    genes = [g for g in genes if g in Lg.index]
+    genes = [g for g in dict.fromkeys(genes) if g in DZ.index]
     if len(genes) < 3:
         return None
     score, n = C.score_signature(Lg, genes)
-    d = [score[nr] - score[r] for r, nr in zip(R, NR)]
-    obs, p_rand, n_used = C.random_set_null(D, genes, n_random, seed)
-    return {
-        "signature": label, "n_genes_measured": n,
+    d = np.array([score[nr] - score[r] for r, nr in zip(R, NR)])
+    obs, p_rand, _, null = C.random_set_null(DZ, genes, n_random, seed)
+    # The null and the reported difference must be one quantity on one scale.
+    assert np.isclose(obs, d.mean()), (label, obs, d.mean())
+    row = {
+        "signature": label, "n_genes": n,
         "mean_score_R": float(np.mean([score[r] for r in R])),
         "mean_score_NR": float(np.mean([score[nr] for nr in NR])),
-        "diff_NR_minus_R": float(np.mean(d)),
-        "patients_NR_higher": f"{int(np.sum(np.array(d) > 0))}/{len(d)}",
-        "exact_signflip_p": C.signflip_p(d),
-        "mean_log2FC_of_genes": obs,
+        "diff_NR_minus_R": float(d.mean()),
+        "direction": "lower in NR" if d.mean() < 0 else "higher in NR",
+        "n_patients_NR_lower": int((d < 0).sum()),
+        "n_patients_NR_higher": int((d > 0).sum()),
+        "signflip_p": C.signflip_p(d),
+        "random_set_mean": float(null.mean()),
         "random_set_p": p_rand,
-    }, score
+    }
+    for i, x in enumerate(d, 1):
+        row[f"P{i}_NR_minus_R"] = float(x)
+    return row, score, null
+
+
+def show(tab):
+    cols = ["signature", "n_genes", "diff_NR_minus_R", "n_patients_NR_lower",
+            "n_patients_NR_higher", "signflip_p", "random_set_mean", "random_set_p"]
+    print(tab[cols].to_string(index=False, formatters={
+        "diff_NR_minus_R": "{:+.3f}".format, "random_set_mean": "{:+.3f}".format,
+        "signflip_p": "{:.3f}".format, "random_set_p": "{:.5f}".format}))
 
 
 def main():
@@ -134,88 +184,104 @@ def main():
 
     print("=== Target cohort: GSE256271 (responding vs non-responding) ===")
     values, counts, R, NR = load_target(a.target)
+    dup = values.index.str.contains("__dup")
+    values, counts = values[~dup], counts[~dup]
+    print(f"   {int(dup.sum())} rows with a repeated label removed")
     Lg = np.log2(values + 1)
-    detected = (counts > 0).sum(axis=1) if counts is not None else (values > 0).sum(axis=1)
+    detected = (counts > 0).sum(axis=1)
     Lg = Lg[detected >= 2]
     print(f"   {len(Lg):,} genes detected in >= 2 of 8 samples (a cell type that is "
           "absent shows up as zeros, so genes with zeros are kept)")
     D = pd.DataFrame({f"P{i+1}": Lg[nr] - Lg[r] for i, (r, nr) in
                       enumerate(zip(R, NR))}, index=Lg.index)
+    DZ = C.zscore_differences(Lg, D)
     print(f"   paired differences: non-responding minus responding, {D.shape[1]} patients")
 
     print("\n=== Signatures ===")
-    up, dn, de = signature_from_de(a.disease_de, a.top_n)
-    print(f"   disease (GSE311770 lesional vs non-lesional): top {a.top_n} each way")
-    sigs = {
-        "DISEASE up in lesional": up,
-        "DISEASE down in lesional": dn,
-    }
-
-    if a.gmt_dir:
-        libs = C.load_gene_sets(a.gmt_dir)
-        for lib, name, genes in C.find_sets(
-                libs, r"^HALLMARK_(INTERFERON_GAMMA_RESPONSE|INFLAMMATORY_RESPONSE|"
-                      r"WNT_BETA_CATENIN_SIGNALING|TNFA_SIGNALING_VIA_NFKB)$|"
-                      r"^KEGG_MELANOGENESIS$|SEN_MAYO"):
-            sigs[f"{lib}: {name}"] = genes
+    up, dn, de = signature_from_de(a.disease_de, a.top_n, fdr=a.fdr,
+                                   fdr_only=not a.no_fdr_filter)
+    assert not set(up) & set(dn), "a gene is in both directions"
+    sigs = {"DISEASE up in lesional": up, "DISEASE down in lesional": dn}
+    libs = C.load_gene_sets(a.gmt_dir)
+    for lib, name, genes in C.find_sets(
+            libs, r"^HALLMARK_(INTERFERON_GAMMA_RESPONSE|INFLAMMATORY_RESPONSE|"
+                  r"WNT_BETA_CATENIN_SIGNALING|TNFA_SIGNALING_VIA_NFKB)$|"
+                  r"^KEGG_MELANOGENESIS$|SEN_MAYO"):
+        sigs[f"{lib}: {name}"] = genes
 
     rows, scores = [], {}
     for label, genes in sigs.items():
-        res = test_signature(label, genes, Lg, D, R, NR, a.n_random)
+        res = test_signature(label, genes, Lg, DZ, R, NR, a.n_random)
         if res:
             rows.append(res[0])
             scores[label] = res[1]
     tab = pd.DataFrame(rows)
     tab.to_csv(out / "signature_tests.csv", index=False)
-    pd.DataFrame(scores).T.to_csv(out / "signature_scores.csv")
-    print("\n   score of each signature in non-responding minus responding lesions:")
-    print("   (a positive difference means the signature is stronger in NON-responding)")
-    print(tab.to_string(index=False, formatters={
-        "mean_score_R": "{:+.2f}".format, "mean_score_NR": "{:+.2f}".format,
-        "diff_NR_minus_R": "{:+.2f}".format, "exact_signflip_p": "{:.3f}".format,
-        "mean_log2FC_of_genes": "{:+.2f}".format, "random_set_p": "{:.4f}".format}))
+    print("\n   non-responding minus responding, z-score scale "
+          "(negative = lower in lesions that failed):")
+    show(tab)
     print(f"\n   with {len(R)} pairs the smallest attainable sign-flip p is "
           f"{2/2**len(R):.3f}, so no result here can be strongly significant")
 
     print("\n=== Melanocyte decomposition ===")
-    print("   The disease signature is mostly melanocyte loss. Splitting it tells you")
-    print("   whether anything SURVIVES removing the melanocyte genes.")
-    rows = []
+    rows, raw, hists = [], [], []
     for label in ["DISEASE down in lesional", "DISEASE up in lesional"]:
-        if label not in sigs:
-            continue
-        genes = [g for g in sigs[label] if g in Lg.index]
-        mel = [g for g in genes if g in MELANOCYTE_GENES]
-        free = [g for g in genes if g not in MELANOCYTE_GENES]
+        genes = [g for g in sigs[label] if g in DZ.index]
+        mel = [g for g in genes if g in C.MELANOCYTE_GENES]
+        free = [g for g in genes if g not in C.MELANOCYTE_GENES]
         for part, gl in (("whole", genes), ("melanocyte-only", mel),
                          ("melanocyte-free", free)):
-            res = test_signature(f"{label} [{part}]", gl, Lg, D, R, NR, a.n_random)
-            if res:
-                rows.append(res[0])
+            res = test_signature(f"{label} [{part}]", gl, Lg, DZ, R, NR, a.n_random)
+            if not res:
+                continue
+            row, score, null = res
+            rows.append(row)
+            scores[row["signature"]] = score
+            h = C.histogram_table(null, row["diff_NR_minus_R"])
+            h.insert(0, "signature", row["signature"])
+            hists.append(h)
+            obs, p, n, null = C.random_set_null(D, gl, a.n_random)
+            raw.append({"signature": row["signature"], "n_genes": n,
+                        "mean_log2_NR_minus_R": obs,
+                        "random_set_mean_log2": float(null.mean()),
+                        "random_set_p_on_log2": p})
     dec = pd.DataFrame(rows)
     dec.to_csv(out / "melanocyte_decomposition.csv", index=False)
-    print(dec.to_string(index=False, formatters={
-        "mean_score_R": "{:+.2f}".format, "mean_score_NR": "{:+.2f}".format,
-        "diff_NR_minus_R": "{:+.2f}".format, "exact_signflip_p": "{:.3f}".format,
-        "mean_log2FC_of_genes": "{:+.2f}".format, "random_set_p": "{:.4f}".format}))
+    pd.DataFrame(raw).to_csv(out / "raw_log2_sensitivity.csv", index=False)
+    pd.concat(hists).to_csv(out / "random_set_null_hist.csv", index=False)
+    pd.DataFrame(scores).T.to_csv(out / "signature_scores.csv")
+    show(dec)
+    print("\n   the same null on raw log2 differences (sensitivity check only):")
+    print(pd.DataFrame(raw).to_string(index=False, formatters={
+        "random_set_p_on_log2": "{:.5f}".format}))
 
+    # Every signature gene, so that any gene quoted anywhere can be looked up.
+    rows = []
+    for direction, gl in (("down in lesional", dn), ("up in lesional", up)):
+        for g in gl:
+            if g not in D.index:
+                continue
+            r = {"gene": g, "signature": direction,
+                 "melanocyte_gene": g in C.MELANOCYTE_GENES,
+                 "disease_log2FC": de.loc[g, "log2FC"],
+                 "disease_FDR": de.loc[g, "padj_BH"],
+                 "log2_NR_minus_R": D.loc[g].mean(),
+                 "n_patients_NR_lower": int((D.loc[g] < 0).sum()),
+                 "n_patients_NR_higher": int((D.loc[g] > 0).sum()),
+                 "detected_in_R": int((counts.loc[g, R] > 0).sum()),
+                 "detected_in_NR": int((counts.loc[g, NR] > 0).sum())}
+            r.update({f"{c}_log2": D.loc[g, c] for c in D.columns})
+            rows.append(r)
+    gt = pd.DataFrame(rows).sort_values(["signature", "log2_NR_minus_R"])
+    gt.to_csv(out / "signature_genes.csv", index=False)
+
+    free = dec[dec["signature"] == "DISEASE down in lesional [melanocyte-free]"].iloc[0]
     print("\n=== Reading of the result ===")
-    whole = dec[dec["signature"].str.contains(r"down in lesional \[whole\]")]
-    free = dec[dec["signature"].str.contains(r"down in lesional \[melanocyte-free\]")]
-    if len(whole) and len(free):
-        w, f = whole.iloc[0], free.iloc[0]
-        print(f"   whole disease-down signature:   diff {w['diff_NR_minus_R']:+.2f}, "
-              f"random-set p {w['random_set_p']:.4f}")
-        print(f"   melanocyte-free version:        diff {f['diff_NR_minus_R']:+.2f}, "
-              f"random-set p {f['random_set_p']:.4f}")
-        if f["random_set_p"] > 0.05:
-            print("   -> once melanocyte genes are removed, the disease signature no longer")
-            print("      separates responding from non-responding lesions. What travels")
-            print("      between the cohorts is melanocyte content, not a disease program.")
-        else:
-            print("   -> the signature survives removing melanocyte genes, so something")
-            print("      other than melanocyte number differs. Worth pursuing.")
-
+    print(f"   melanocyte-free signature: diff {free['diff_NR_minus_R']:+.3f}; "
+          f"lower in {free['n_patients_NR_lower']} of {len(R)} patients")
+    print(f"   as a gene list: random-set p = {free['random_set_p']:.5f}")
+    print(f"   across patients: sign-flip p = {free['signflip_p']:.3f}, "
+          "which is not significant")
     print(f"\nWritten to {out.resolve()}")
 
 

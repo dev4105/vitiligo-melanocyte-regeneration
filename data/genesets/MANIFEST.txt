@@ -1,15 +1,15 @@
-Gene set libraries used (not shipped: ~50 MB of GMT files)
-==========================================================
+Gene set libraries used (shipped gzipped in this folder)
+========================================================
 
 Source: MSigDB v2023.2.Hs symbol GMTs, retrieved via raw.githubusercontent.com
-  c5.go.v2023.2.Hs.symbols.gmt   -> GO_BP.gmt
+  c5.go.v2023.2.Hs.symbols.gmt   -> GO.gmt
   c2.cp.v2023.2.Hs.symbols.gmt   -> split by prefix into Reactome/KEGG/
                                     WikiPathways/BioCarta/PID
   h.all.v2023.2.Hs.symbols.gmt   -> Hallmark.gmt
   SenMayo                        -> SenMayo.gmt
 
   BioCarta.gmt              292 sets    0.1 MB
-  GO_BP.gmt              10,461 sets    6.6 MB
+  GO.gmt                 10,461 sets    6.6 MB
   Hallmark.gmt               50 sets    0.0 MB
   KEGG.gmt                  186 sets    0.1 MB
   PID.gmt                   196 sets    0.1 MB
