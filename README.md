@@ -5,8 +5,9 @@
 An integrated transcriptomic reanalysis of two public human cohorts, asking what separates a
 vitiligo lesion that repigments from one that does not.
 
-**Status:** analysis complete. All scripts, input data, result tables and limitations are in this
-repository and can be re-run end to end.
+**Status:** all scripts, input data, result tables and figures are here. `bash run_all.sh` rebuilds every
+table and figure from the committed data. Findings were revised after an outside review; see
+[`docs/CHANGES.md`](docs/CHANGES.md).
 
 ---
 
@@ -19,8 +20,9 @@ and systemic immunity are all held constant — whatever separates a responding 
 non-responding lesion is **local to the skin**.
 
 The field's dominant model is that persistent depigmentation reflects continuing IFN-γ-driven
-attack through the CXCL9–CXCL10–CXCR3 axis. This reanalysis tests that model against the data,
-and finds it pointing the other way.
+attack through the CXCL9–CXCL10–CXCR3 axis. In the lesional cohort analysed here, established lesions show
+less immune signal than the same patient's uninvolved skin. Whether that has anything to do with a lesion
+failing to repigment is the open question, and four treated patients are too few to answer it.
 
 ---
 
@@ -58,8 +60,8 @@ list is an expression difference or a detection gradient.
 - An **exact label-swap null** re-runs the same count over all 8 distinct within-pair label
   arrangements. If the real labels are special, they should yield more all-or-nothing genes than
   relabelled data.
-- WNT membership is tested against curated sets with a 20,000-draw random-set null, using a
-  **detection-matched background** so the comparison is to genes that could have been detected.
+- WNT membership is tested against every curated WNT/β-catenin set with a 20,000-draw random-list null.
+  The background is every gene detected in at least one sample.
 
 ### Step 2 — Sample sheet for the lesional cohort
 `scripts/02_build_sample_sheet.py`
@@ -73,7 +75,8 @@ metadata; all 105 samples fit it, and plate is mildly unbalanced against group (
 `scripts/03_differential_expression.R`
 
 edgeR with TMM normalisation, Benjamini–Hochberg correction, and thresholds of FDR < 0.05 and
-|log₂FC| ≥ 1, matching the source publication. Three models:
+|log₂FC| ≥ 1, matching the source publication. Genes are filtered with `filterByExpr(group = tissue)` in
+every model, as in step 4. Each table is written by Ensembl ID and by gene symbol. Three models:
 
 | Model | Design | Applies to |
 |---|---|---|
@@ -89,15 +92,15 @@ apply to the three comparisons against healthy controls.
 
 The source paper documents its thresholds but not its gene filtering or test function. This script
 varies filter × dispersion treatment × test function on the published design and reports the DEG
-count for each combination. **Filtering dominates**: the gene count for lesional vs non-lesional
-ranges from 51 to 197 across filters, while robust and non-robust quasi-likelihood dispersion
-differ by at most one gene.
+count for each combination. **Filtering dominates**: the count for lesional vs non-lesional ranges from 51
+to 197, and none of the combinations gives the published 40.
 
 ### Step 5 — Cross-cohort signature transfer
 `scripts/05_signature_transfer.py`
 
 The cohorts cannot be merged. What travels between them is a **signature** — a gene list with a
-direction, scored per sample as a mean z-score.
+direction, scored per sample as a mean z-score. Only genes passing FDR < 0.05 in step 3 enter it, at most
+200 per direction, without duplicates.
 
 The obstacle is circularity: a vitiligo signature is dominated by melanocyte genes, because the
 defining feature of a lesion is that its melanocytes are gone. A non-responding lesion is by
@@ -111,203 +114,123 @@ Every signature is therefore scored three ways:
 - **melanocyte-free** — every melanocyte gene removed
 
 Only the third can describe something that melanocyte counting does not. Each is tested with an
-exact sign-flip p over the 4 patient pairs **and** a 20,000-draw random gene-set null. These answer
-different questions and are reported separately throughout.
+exact sign-flip p over the 4 patient pairs **and** a 20,000-draw random gene-set null, both on the same
+z-score scale. These answer different questions and neither stands in for the other.
 
 ### Steps 6 and 7 — Pathway annotation
 `scripts/06_pathway_annotation_response.py` · `scripts/07_pathway_annotation_disease.py`
 
-Over-representation and preranked GSEA against GO BP, Reactome, KEGG, WikiPathways, Hallmark,
-BioCarta and PID. Three design choices matter:
+Over-representation and preranked GSEA against GO, Reactome, KEGG, WikiPathways, Hallmark, BioCarta and
+PID.
 
-- The background is the genes **actually tested**, never "all human genes", and gene set sizes are
-  recounted *after* restriction to that background.
-- Every test is paired with a **competitive random-set null**: how many pathway hits would an
-  arbitrary gene list of the same size, drawn from the same background, produce? Any set of
-  co-expressed genes from one tissue shares annotation, so without this null an enrichment table
-  cannot be read as evidence that a signature picks out a process.
-- Enrichment is split by melanocyte membership, as in step 5.
-### Step 8 — Per-patient marker panels
+- The background is the genes **actually tested**, and set sizes are recounted within it.
+- Multiple-testing correction runs over **every** gene set, including those the list does not touch, for the
+  real list and for random lists alike.
+- A **competitive null** asks how many sets an arbitrary list of the same size calls significant.
+- Step 7 splits enrichment by melanocyte membership, as in step 5. GO is left out of its GSEA for memory.
 
+### Step 8 — Marker panels per patient
 `scripts/08_marker_panels.py`
 
-Scores twelve marker panels as a mean z-score per sample and asks whether **each patient's own
-lesion** shows the shift, rather than whether the pooled mean does. Several panels that look
-significant on the pooled mean do not survive this. Reports `n_up`, `n_down`,
-`n_consistent_with_mean` and an explicit `direction` for every panel, paired within patient and
-unpaired against the healthy controls.
+Twelve marker panels scored per sample, asking whether **each patient's own lesion** shows the shift. The
+table gives patients up and patients down for every panel.
 
-> This analysis previously existed only as an ad-hoc step outside the repository, and its table
-> carried a single `n_down` column. Beside a positive mean change that reads as the opposite of the
-> truth: `n_down = 7/24` on a panel that *rose* means 17 of 24 patients went **up**. That mislabel
-> reached the summary tables and understated the proliferation result threefold. Scripting the step
-> with explicit direction columns is the fix.
+### Step 9 — Confound checks
+`scripts/09_confound_checks.py`
 
-
+Tries to explain steps 5 and 8 away. In the lesional cohort, the per-patient immune change is regressed on
+melanocyte, blood and follicle content. In the response cohort, the signature is compared with random lists
+matched on detection and expression, patient by patient, and with each patient left out.
 
 ---
 
 ## 4. Key results
 
-### The 2024 candidate list is a detection artefact
+Full tables and all nine figures: [`docs/RESULTS.md`](docs/RESULTS.md).
+What changed after review: [`docs/CHANGES.md`](docs/CHANGES.md).
 
-- **23 of 27** significant genes, and **all 10** of the paper's highlighted candidates, are
-  all-or-nothing.
-- The true labels produce 26 such genes; relabelled data produce 14–38, and chance predicts ~31.
-  The true arrangement ranks **3rd of 8** — two arrangements produce more.
-- **1 of 10** candidates (MAML1) sits in any curated WNT set. Across the full curated collection
-  353 of 15,623 detected genes (2.3%) are WNT members, so a random 10-gene set matches that well
-  **20% of the time** — no evidence of WNT involvement at all.
-- Over-representation on this list returns nothing, and its detection-matched null shows the real
-  list giving *fewer* hits than random lists (empirical p = 0.777).
+### The 2024 sequencing list cannot single out a gene
 
-PDE4B is the fifth entry in a list built from a detection gradient. This dataset cannot support
-singling it out.
+- **23 of 27** significant genes, and **all ten** top candidates, are detected in every sample of one group
+  and none of the other. The true labels rank **3rd of 8** against shuffled labels.
+- 2 of the ten (CSNK1G3, MAML1) carry a WNT annotation, which random lists match 8% of the time.
+- No pathway is enriched; 78% of matched random lists do as well or better.
 
-### A lesion is immunologically quieter than the patient's own uninvolved skin
+This concerns the sequencing only. The authors confirmed PDE4B separately by *in situ* hybridisation and
+WNT10B by immunostaining, and nothing here tests those results.
 
-Marker panels scored per patient in the lesional cohort, lesional vs own non-lesional (n = 24):
+### A lesion has less immune signal than the patient's own uninvolved skin
 
-| Panel | Mean change | Patients | p (paired t) |
+![Marker panels per patient](figures/08_marker_panels.png)
+
+Lesional vs own non-lesional skin, 24 patients:
+
+| Panel | Mean change | Patients | FDR |
 |---|---:|---:|---:|
-| Melanocyte | −1.29 | 23/24 down | 3.0 × 10⁻⁹ |
-| **Immune / interferon** | **−0.67** | **22/24 down** | **2.4 × 10⁻⁵** |
-| Phosphodiesterase | −0.43 | 15/24 down | 0.0016 |
-| Proliferation | +0.54 | 17/24 up | 0.0051 |
-| Notch | +0.19 | 17/24 up | 0.047 |
-| Bulge stem cell | −0.07 | 12/24 | 0.58 |
-| Senescence | −0.06 | 12/24 | 0.63 |
-| WNT | 0.00 | 11/24 | 0.999 |
+| Melanocyte | −1.29 | 23 down, 1 up | 3.6 × 10⁻⁸ |
+| **Immune / interferon** | −0.67 | 22 down, 2 up | 1.4 × 10⁻⁴ |
+| Phosphodiesterase | −0.43 | 15 down, 9 up | 0.0064 |
+| Proliferation | +0.54 | 7 down, 17 up | 0.015 |
+| Adhesion / basement membrane | +0.22 | 6 down, 18 up | 0.021 |
+| Notch | +0.19 | 7 down, 17 up | 0.08 |
+| Bulge stem cell | −0.07 | 12 down, 12 up | 0.69 |
+| Senescence | −0.06 | 12 down, 12 up | 0.69 |
+| WNT | 0.00 | 11 down, 13 up | 1.00 |
 
-GSEA makes the same point across 3,018 curated sets: **21 immune sets pass FDR < 0.05 and every one
-is negative** — interferon-γ response (NES −2.57) is the single most extreme set in the analysis,
-with allograft rejection, complement cascade, graft-versus-host disease and PD-1 signalling behind
-it. **7 proliferation sets pass and every one is positive** (MYC targets +2.54, E2F targets +2.35).
+GSEA agrees: **45 immune sets pass FDR < 0.05 and all are lower** in lesions (interferon-γ response, NES −2.60, is
+the strongest), and 20 proliferation sets pass and all are higher. The melanocyte-free part of the gene
+list is enriched for 27 sets, led by the T-cell receptor complex. Differing blood or follicle
+content does not explain the immune drop away, and it is unrelated to how much melanocyte signal a lesion
+lost (r = 0.09, step 9).
 
-The melanocyte result is circular — absent melanocytes are the inclusion criterion. The immune
-result is not.
+### Whether failed lesions share it: not established
 
-### Failed lesions are quieter still
+![Confound checks](figures/09_confound_checks.png)
 
-The melanocyte-free lesional signature separates responding from non-responding lesions
-(random-set p = 0.0025, 150 genes). It survives four attempts to explain it away:
+The melanocyte-free lesional signature is lower in non-responding than in responding lesions, more so than
+in random gene lists (p = 0.0033; 0.0053 against detection-matched lists). **That rests on one patient.**
 
-| Confound | Test | Outcome |
-|---|---|---|
-| Melanocyte loss | correlation of per-patient changes | r = +0.09 — independent |
-| Blood content | haemoglobin score regressed out | R² = 0.13, effect survives |
-| Follicle content | bulge score regressed out | explains 3%, r = −0.17 |
-| Dropout | restrict to genes detected in all 8 samples | holds; 4/4 patients |
+- Patient 1 supplies 76% of the excess. Without that patient, p = 0.23.
+- Across patients the exact test gives p = 0.25 (3 of 4 lower; the floor with four pairs is 0.125).
+- Restricted to genes detected in every sample, p = 0.10.
 
-**Patient-level evidence remains weak**: the exact sign-flip p is 0.250 (3 of 4 patients), and with
-four pairs the smallest attainable value is 0.125. The random-set and sign-flip tests answer
-different questions and neither substitutes for the other.
-
-Over-representation identifies the melanocyte-free signature as a **T-cell programme** — T-cell
-receptor complex, adaptive immune response, γδ T-cell activation, lymphocyte immunoregulatory
-interactions — all reduced (27 sets at BH < 0.05). Random lists of the same size give a median of
-**zero** significant sets.
-
-> **Correction.** Earlier versions of this file reported several times as many enriched sets, and
-> an enrichment for tissue regeneration among the up-regulated genes. Both came from two faults in
-> our own code — BH applied asymmetrically between the real list and the random null, and an
-> unsigned-integer underflow that gave every zero-overlap set a p-value of 0 instead of 1. The
-> T-cell direction survives the fix; the counts are ~10× smaller and the regeneration enrichment is
-> withdrawn. See the correction note in [docs/RESULTS.md](docs/RESULTS.md#step-7--pathway-annotation-gse311770).
+So the link from "lesions are immunologically quiet" to "the quietest lesions fail to repigment" is a
+hypothesis, not a finding.
 
 ### Interpretation: two readings the data cannot separate
 
 1. **Burnt-out lesion.** The melanocytes are gone, so the antigen is gone, so the infiltrate has
-   resolved. Non-responding lesions are simply the oldest. *The duller explanation, and the more
-   likely one.*
-2. **Permissive microenvironment.** Repigmentation requires inflammatory signalling to recruit and
-   activate melanocyte precursors; a lesion that has gone cold has lost what it needs to recover.
-   NB-UVB itself induces inflammation, which would fit.
+   resolved. *The duller explanation, and the more likely one.*
+2. **Permissive microenvironment.** Repigmentation needs some inflammatory signalling to recruit and
+   activate melanocyte precursors, and a lesion that has gone cold has lost it.
 
-The discriminating variable is **lesion duration**, with disease-activity scores alongside it.
-Neither cohort records either. Reading 2 also predicts that *pre-treatment* immune tone should
-predict response, and the response cohort was sampled only after treatment.
+Telling them apart needs **lesion duration** and disease activity, which neither cohort records, and
+**biopsies taken before treatment** with the outcome followed per lesion. The response cohort was sampled
+after treatment only.
 
-**Ruled out along the way:** senescence, WNT, adhesion/basement membrane, follicular reservoir
-depletion, and dropout-as-signal.
+**No consistent per-patient change was found** for WNT, senescence, bulge stem-cell or hair-follicle genes.
+That is a lack of evidence in bulk tissue, not proof that they play no part.
 
-Full findings: [`docs/RESULTS.md`](docs/RESULTS.md) · Constraints: [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md)
+Constraints: [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md)
 
 ---
 
 ## 5. Reproducing the analysis
 
-### Requirements
-
 ```bash
-pip install -r requirements.txt          # numpy, pandas, scipy, gseapy
+pip install -r requirements.txt
+Rscript -e 'BiocManager::install(c("edgeR", "limma", "statmod"))'   # R 4.4 or later
+
+bash run_all.sh            # every step and figure, from cleared results; about 30 minutes
+bash run_all.sh --plots    # figures only, from the existing results
 ```
 
-R ≥ 4.4 with Bioconductor:
+`run_all.sh` lists the exact command for each step, so any one can be run alone, and it stops at the first
+failure. Every Python script takes `--help`. Step 4 takes most of the time; step 7 needs about 2 GB of memory.
+Random draws use fixed seeds, so repeated runs give the same tables.
 
-```r
-BiocManager::install(c("edgeR", "limma", "statmod"))
-```
-
-### Run order
-
-```bash
-cd scripts
-
-# Step 1 — candidate gene audit (response cohort)
-python 01_candidate_gene_audit.py \
-    --table ../data/GSE256271_normalized_expression.csv.gz \
-    --gmt-dir ../data/genesets --out ../results/01_candidate_audit
-
-# Step 2 — sample sheet (lesional cohort); asserts the published design
-python 02_build_sample_sheet.py \
-    --counts ../data/GSE311770_rsem_gene_counts.tsv.gz \
-    --out ../data/GSE311770_sample_sheet.csv
-
-# Step 3 — differential expression, three models.
-# The 4th argument is the Ensembl->symbol map. Step 3 writes each table twice:
-# by Ensembl ID, and as a symbol-keyed *_symbols.csv.gz copy that steps 5 and 7
-# read. Omit it and those two steps have no input.
-Rscript 03_differential_expression.R \
-    ../data/GSE311770_rsem_gene_counts.tsv.gz \
-    ../data/GSE311770_sample_sheet.csv \
-    ../results/03_differential_expression \
-    ../data/annotation/ensembl_to_symbol.csv.gz
-
-# Step 4 — filter sensitivity grid
-Rscript 04_filter_sensitivity.R \
-    ../data/GSE311770_rsem_gene_counts.tsv.gz \
-    ../data/GSE311770_sample_sheet.csv \
-    ../results/04_filter_sensitivity
-
-# Step 5 — cross-cohort signature transfer
-python 05_signature_transfer.py \
-    --target ../data/GSE256271_normalized_expression.csv.gz \
-    --disease-de ../results/03_differential_expression/DE_lesional_vs_non_lesional_paired_symbols.csv.gz \
-    --gmt-dir ../data/genesets --out ../results/05_signature_transfer
-
-# Steps 6 and 7 — pathway annotation
-python 06_pathway_annotation_response.py \
-    --table ../data/GSE256271_normalized_expression.csv.gz \
-    --gmt-dir ../data/genesets --out ../results/06_pathway_response
-
-python 07_pathway_annotation_disease.py \
-    --table ../results/03_differential_expression/DE_lesional_vs_non_lesional_paired_symbols.csv.gz \
-    --gmt-dir ../data/genesets \
-    --compare ../results/06_pathway_response/GSEA_ranked_list.csv \
-    --n-draws 2000 --out ../results/07_pathway_disease
-
-# Step 8 — per-patient marker panels, paired and vs control
-python 08_marker_panels.py \
-    --counts ../data/GSE311770_rsem_gene_counts.tsv.gz \
-    --sample-sheet ../data/GSE311770_sample_sheet.csv \
-    --annotation ../data/annotation/ensembl_to_symbol.csv.gz \
-    --out ../results/08_marker_panels
-```
-
-Every script takes `--help`. Step 7 needs roughly 2 GB of memory and about 5 minutes; the others
-are quicker. GO Biological Process is excluded from step 7's GSEA for memory reasons and is
-included in its over-representation analysis.
+To trace a figure or a number: figure `0X` is drawn by `scripts/plots/plot_0X_*.py` from `results/0X_*/`,
+which is written by `scripts/0X_*`.
 
 ---
 
@@ -316,6 +239,7 @@ included in its over-representation analysis.
 ```text
 .
 ├── README.md
+├── run_all.sh                               # runs everything, in order
 ├── requirements.txt
 ├── data/
 │   ├── README.md                            # provenance and licensing
@@ -326,7 +250,7 @@ included in its over-representation analysis.
 │   ├── annotation/ensembl_to_symbol.csv.gz
 │   └── genesets/*.gmt.gz                    # MSigDB v2023.2.Hs
 ├── scripts/
-│   ├── common.py                            # shared toolbox
+│   ├── common.py                            # shared functions and gene lists
 │   ├── 01_candidate_gene_audit.py
 │   ├── 02_build_sample_sheet.py
 │   ├── 03_differential_expression.R
@@ -334,17 +258,14 @@ included in its over-representation analysis.
 │   ├── 05_signature_transfer.py
 │   ├── 06_pathway_annotation_response.py
 │   ├── 07_pathway_annotation_disease.py
-│   └── 08_marker_panels.py                  # per-patient panel scoring
-├── results/
-│   ├── 01_candidate_audit/
-│   ├── 08_marker_panels/                    # panels_paired.csv, panels_vs_control.csv
-│   ├── 03_differential_expression/          # 6 contrasts × 3 models
-│   ├── 04_filter_sensitivity/
-│   ├── 05_signature_transfer/
-│   ├── 06_pathway_response/
-│   └── 07_pathway_disease/
+│   ├── 08_marker_panels.py
+│   ├── 09_confound_checks.py
+│   └── plots/plot_01_*.py … plot_09_*.py    # one figure per step
+├── results/                                 # one folder per step, 01 and 03 to 09
+├── figures/                                 # one figure per step, 01 to 09
 └── docs/
-    ├── RESULTS.md
+    ├── RESULTS.md                           # every table and figure
+    ├── CHANGES.md                           # what changed after review, and why
     └── LIMITATIONS.md
 ```
 

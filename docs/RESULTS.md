@@ -1,332 +1,293 @@
 # Results
 
-Detailed findings per step. Numbers here are the ones in the committed result tables under
-`results/`; the top-level README carries the summary.
+Every number here is read from the tables in `results/`, and every figure is drawn from the same
+tables. `bash run_all.sh` regenerates both. What changed since the first upload, and why, is in
+[CHANGES.md](CHANGES.md).
 
 ---
 
 ## Step 1 — Candidate gene audit (GSE256271)
 
-`results/01_candidate_audit/`
+![Step 1](../figures/01_candidate_audit.png)
 
-### The candidate list is a detection artefact
+**Figure 1.** (a) Raw reads per sample for the ten top-ranked genes of the 2024 paper. (b) All-or-nothing
+genes under the true labels and the seven other ways of swapping labels within patients; ticks show
+what each library's detection rate alone predicts. (c) WNT-annotated genes in 20,000 random lists of
+ten. n = 4 patients, two lesions each.
 
-23 of the 27 FDR-significant genes, and all 10 of the paper's Figure 3a candidates, show an
-all-or-nothing detection pattern — present in all four samples of one group, absent from all four
-of the other.
+23 of the 27 genes at the authors' FDR < 0.05, and all ten top-ranked genes, are detected in all four
+samples of one group and in none of the other. Their fold changes divide by zero.
 
-The exact label-swap null (`allornothing_null.csv`) counts such genes under all 8 distinct
-within-pair label arrangements:
+| Labels | Only in non-responding | Only in responding | Total | Expected from detection rates |
+|---|---:|---:|---:|---:|
+| swap P3 | 2 | 36 | 38 | 26 |
+| **true labels** | 4 | 22 | 26 | 23 |
+| swap P2,3 | 4 | 22 | 26 | 23 |
+| swap P2,4 | 19 | 6 | 25 | 24 |
+| swap P4 | 21 | 1 | 22 | 22 |
+| swap P2,3,4 | 14 | 2 | 16 | 22 |
+| swap P3,4 | 11 | 3 | 14 | 20 |
+| swap P2 | 0 | 14 | 14 | 21 |
 
-| Configuration | Exclusive to responding | Exclusive to non-responding | Total |
-|---|---:|---:|---:|
-| **OBSERVED** | 4 | 22 | **26** |
-| swap P3 | 2 | 36 | 38 |
-| swap P2,3 | 4 | 22 | 26 |
-| swap P2,4 | 19 | 6 | 25 |
-| swap P4 | 21 | 1 | 22 |
-| swap P2,3,4 | 14 | 2 | 16 |
-| swap P3,4 | 11 | 3 | 14 |
-| swap P2 | 0 | 14 | 14 |
+The true labels rank **3rd of 8**, so this pattern is not distinguishable from chance dropout.
 
-Chance alone predicts about 31. The true labels rank **3rd of 8** — two arrangements produce more
-all-or-nothing genes than the real one.
+**WNT.** 2 of the ten candidates (CSNK1G3, MAML1) belong to one of 72 curated
+WNT/β-catenin sets. 730 of 15,623 detected genes do
+(4.7%), and random lists of ten match or beat that
+8% of the time (p = 0.076). That is not significant, and it is not strong evidence
+of absence either.
 
-The eight configurations pick out **completely disjoint** gene sets, by mathematical necessity: each
-gene's fixed detection pattern assigns it to exactly one configuration. The 181 genes detected in
-exactly one sample per pair partition into the eight bins as 26, 22, 38, 14, 14, 25, 26, 16. Against
-a uniform expectation χ² = 20.2 (p = 0.005); against a per-sample dropout-rate model χ² = 12.8
-(p = 0.078). Per-sample detection rates range from 0.339 to 0.596.
+**What this audit does not touch.** The authors confirmed PDE4B separately, by *in situ* hybridisation on
+new slides (+2.5-fold, p = 1.0 × 10⁻³, n = 4 paired biopsies), and WNT10B by immunostaining. The audit
+says the sequencing alone cannot single these genes out. It does not show that they are wrong.
 
-### WNT is not supported
+---
 
-`wnt_membership.csv` — 1 of the 10 candidates (MAML1) belongs to any curated WNT set
-(HALLMARK_WNT_BETA_CATENIN_SIGNALING). Across the full curated collection, 353 of the 15,623
-detected genes (2.3%) are WNT members, so a random 10-gene set drawn from the same detection-matched
-background matches that well **20% of the time**. There is no evidence of WNT involvement.
+## Step 2 — Sample sheet (GSE311770)
 
-### Pathway annotation returns nothing
+![Step 2](../figures/02_sample_sheet.png)
 
-`results/06_pathway_response/` — 0 gene sets reach BH < 0.05 out of 12,387 tested; 12 reach nominal
-p < 0.01, and the top hits are biologically incoherent (cardiac conduction, hindgut development,
-response to fungicide). The detection-matched null gives empirical p = 0.777: **the real gene list
-produces fewer pathway hits than random lists of the same size.** Label-swap calibration ranks the
-true labels 4th of 8.
+**Figure 2.** (a) Position, plate and tissue of all 105 samples, recovered from the sample names.
+(b) Which skin regions each of the 28 patients gave.
 
-Preranked GSEA finds 15 sets at FDR < 0.25, led by BIOCARTA_INTEGRIN_PATHWAY (NES −1.84,
-FDR 0.022), REACTOME_KERATINIZATION and CORNIFIED_ENVELOPE (both +1.85, FDR 0.105) and
-COLLAGEN_CHAIN_TRIMERIZATION (+1.96, FDR 0.115). Label-swap calibration on Hallmark and KEGG ranks
-the true labels 3rd of 8.
-
-**Conclusion.** This cohort cannot support singling out PDE4B or naming WNT. It remains the only
-paired record of treatment outcome, which is why it is retained as the target for step 5.
+24 lesional, 27 perilesional, 27 non-lesional and 27 control samples, as published. The script stops if
+these counts are not met.
 
 ---
 
 ## Step 3 — Differential expression (GSE311770)
 
-`results/03_differential_expression/`
+![Step 3](../figures/03_differential_expression.png)
 
-DEG counts at FDR < 0.05 and |log₂FC| ≥ 1 (`summary.csv`):
+**Figure 3.** (a) Lesional against the same patient's non-lesional skin, paired edgeR model, 24 patients;
+genes with a symbol only. (b) Genes at FDR < 0.05 and |log₂FC| ≥ 1 per contrast and model, against the
+published counts.
 
 | Contrast | Unpaired | Paired | Plate-adjusted | Published |
 |---|---:|---:|---:|---:|
-| Lesional vs control | 445 | — | 339 | 320 |
-| Perilesional vs control | 133 | — | 134 | 92 |
-| Non-lesional vs control | 201 | — | 126 | 124 |
-| Lesional vs non-lesional | 65 | 51 | 75 | 40 |
-| Lesional vs perilesional | 18 | 64 | 26 | 15 |
+| Lesional vs control | 445 | — | 301 | 320 |
+| Perilesional vs control | 133 | — | 126 | 92 |
+| Non-lesional vs control | 201 | — | 110 | 124 |
+| Lesional vs non-lesional | 65 | 51 | 77 | 40 |
+| Lesional vs perilesional | 18 | 18 | 25 | 15 |
 | Perilesional vs non-lesional | 2 | 0 | 2 | 0 |
 
-The paired figure of 51 uses `filterByExpr(group=)`, which keeps 13,918 of 63,140 genes. Direction
-splits agree well with the publication: for lesional vs control the published 45 up / 275 down
-against 63 / 382 unpaired, a comparable ~1:6 ratio.
+The paired model for lesional vs non-lesional tests 13,918 of 63,140 genes. Of its
+51 genes, 47 have a symbol.
 
-Plate is confounded with group (controls 9/18 across plates, lesional 13/11) but not significantly
-(χ², p = 0.28). The plate-adjusted model is reported as a sensitivity check, and for the
-within-patient contrasts the paired model already blocks on patient.
+- Down (39): DCT −5.80, PMEL −3.64, TRPM1 −3.59, TYRP1 −3.35, BCAN −3.23, MLANA −2.97, HBA2 −2.66, HBA1 −2.48, PCSK2 −2.16, VEPH1 −2.01, …
+- Up (8): LGR6 +1.33, POSTN +1.22, GDPD2 +1.13, ANKRD20A5P +1.10, HMGN5 +1.07, SOX21-AS1 +1.04, NAT1 +1.02, OTUD1 +1.02
 
-### Step 4 — Filter sensitivity
+CXCL9, CXCL13, GZMB, TYR and HRNR are too weakly expressed to pass the filter and are **not tested** at
+gene level. Step 8 scores panels on the unfiltered matrix and so includes them.
 
-`results/04_filter_sensitivity/filter_sensitivity_grid.csv`
+## Step 4 — Filter sensitivity
 
-| Filter | Genes tested | glmQLFTest | glmLRT |
-|---|---:|---:|---:|
-| filterByExpr, default | 13,918 | 51 | 56 |
-| filterByExpr, min.count = 5 | 16,043 | 82 / 83 | 90 |
-| CPM > 1 in ≥ 12 | 18,131 | 136 / 135 | 145 |
-| CPM > 0.5 in ≥ 6 | 23,210 | 178 | 197 |
-| none | 38,810 | 155 / 121 | 149 |
+![Step 4](../figures/04_filter_sensitivity.png)
 
-(Paired values are robust = TRUE / FALSE.) Range 51–197. **No combination reaches 40.** The filter
-dominates; the test function adds 5–19 genes and the dispersion treatment at most one.
+**Figure 4.** Genes called for lesional vs non-lesional under the paper's stated design, varying what the
+paper does not state.
 
-### Marker panels, scored per patient
-
-`results/07_pathway_disease/panel_per_patient_GSE311770.csv` — lesional vs own non-lesional, 24
-patients with both tissues:
-
-| Panel | Genes | Mean change | Patients down | t | p | BH |
-|---|---:|---:|---:|---:|---:|---:|
-| Melanocyte | 11 | −1.287 | 23/24 | −9.29 | 3.0e-09 | 3.3e-08 |
-| **Immune / interferon** | 20 | **−0.667** | **22/24** | −5.28 | 2.4e-05 | 1.3e-04 |
-| Phosphodiesterase | 7 | −0.427 | 15/24 | −3.58 | 0.0016 | 0.006 |
-| Proliferation | 12 | +0.536 | 17/24 up | +3.10 | 0.0051 | 0.015 |
-| Adhesion / BM | 12 | +0.218 | 18/24 up | +2.78 | 0.0106 | 0.021 |
-| Notch | 10 | +0.193 | 17/24 up | +2.10 | 0.047 | 0.080 |
-| KC differentiation | 10 | +0.146 | 11/24 | +1.20 | 0.243 | 0.382 |
-| HF structure | 18 | −0.093 | 11/24 | −1.10 | 0.281 | 0.386 |
-| Bulge stem cell | 10 | −0.068 | 12/24 | −0.56 | 0.582 | 0.691 |
-| Senescence | 7 | −0.063 | 12/24 | −0.49 | 0.628 | 0.691 |
-| WNT | 10 | 0.000 | 11/24 | 0.00 | 0.999 | 0.999 |
-
-Panel-level and per-patient tests **disagree** for keratinocyte differentiation, hair-follicle
-structure, bulge stem cell and adhesion. A panel mean can be carried by one or two extreme genes;
-requiring most patients to show the shift individually cannot. The follicular panels are the
-clearest case — the panel mean looked significant, driven by LHX2 (−1.66) while LGR6 went the other
-way (+1.33, FDR 7.7e-04), and only 12 of 24 patients move. **Follicular reservoir depletion is not
-supported**, despite being the most mechanistically appealing hypothesis available.
-
-### Gene level, paired model
-
-Strongest down: DCT −5.80, SERPINA3 −3.93, PMEL −3.59, TRPM1 −3.59, TYRP1 −3.30, BCAN −3.20,
-MLANA −2.92, TYR −2.82, **CXCL9 −2.79**, HBA2 −2.65, CXCL13 −2.39, SLC24A5 −2.32.
-
-Strongest up: HRNR +4.28, LINGO2 +1.60, AGBL2 +1.45, DLK2 +1.39, **LGR6 +1.35**, SULT1E1 +1.31,
-POSTN +1.22, AKR1B10 +1.13.
-
-All 11 interferon/cytotoxic panel genes are negative. Haemoglobin genes down (HBM −2.94,
-HBA2 −2.65, HBA1 −2.47) indicate differing vascular content between sampling sites — tested
-directly in step 5.
-
-Under the stricter default filter, CXCL9, CXCL11 and GZMB fall below the expression threshold and
-are not tested; the immune panel still runs 11 of 11 significant at mean −0.89. The per-patient
-panel test above uses the unfiltered CPM matrix and so includes them regardless.
-
----
-
-## Step 5 — Cross-cohort signature transfer
-
-`results/05_signature_transfer/`
-
-### Melanocyte decomposition
-
-Lesional signature scored in GSE256271, non-responding minus responding:
-
-| Stratum | Genes | Diff | Patients NR lower | Sign-flip p | Random-set p |
-|---|---:|---:|---:|---:|---:|
-| whole | 162 | −0.40 | 4/4 | 0.125 | 0.0001 |
-| melanocyte-only | 12 | −1.17 | 4/4 | 0.125 | 0.0001 |
-| **melanocyte-free** | 150 | −0.34 | 3/4 | 0.250 | 0.0025 |
-
-Stability across four independent definitions of the same signature:
-
-| Gene universe | Genes | Sign-flip p | Random-set p |
-|---|---:|---:|---:|
-| log-CPM moderated t | 135 | 0.250 | 0.1230 |
-| edgeR paired, 17,744-gene universe | 130 | 0.250 | 0.0024 |
-| edgeR unpaired | 141 | 0.375 | 0.0076 |
-| edgeR paired, 13,918-gene universe | 150 | 0.250 | 0.0025 |
-
-The log-CPM moderated-t result was the only one that failed, so the earlier conclusion that only
-melanocyte content travels between cohorts reflected the weaker statistical method rather than the
-gene list.
-
-**The two tests answer different questions.** The random-set p asks whether this gene list is more
-extreme than arbitrary lists of its size; the sign-flip p asks whether individual patient pairs show
-it. Only the first changed. With four pairs the sign-flip p cannot fall below 0.125 however real the
-effect, so patient-level evidence here is weak by construction and should not be reported as
-equivalent to the gene-list result.
-
-### Confound tests
-
-| Confound | Test | Result |
-|---|---|---|
-| Melanocyte loss | correlation of per-patient changes | r = +0.117 |
-| Blood content | haemoglobin regressed out | slope +0.277, R² = 0.126, p = 0.089; intercept −0.640 |
-| Follicle content | bulge score regressed out | R² = 0.028, r = −0.167, p = 0.435 |
-| Dropout | restrict to the 4,618 genes detected in all 8 samples | 36 of 177 genes retained; diff −0.228, **4/4 patients**, sign-flip 0.125, random-set 0.0162 |
-| Library complexity | detection rate, NR minus R | mean −0.072, 3/4 lower, sign-flip 0.375 — driven by one patient (−0.253); **not systematic** |
-
-Immune change itself: mean −0.763 across 24 patients, 22/24 down, t = −6.24, p = 2.3e-06.
-
-Of the 177 melanocyte-free genes, exactly **one** (INPP4B) is strictly all-or-nothing and is
-discounted. The rest are graded (4/4 vs 1–2/4).
-
-### Contributing genes
-
-`results/05_signature_transfer/` and the step-3 tables. Strongest, with disease-contrast log₂FC:
-
-| Gene | NR − R | Disease log₂FC | Disease FDR | Patients consistent |
+| Filter | Genes tested | QL, robust | QL | LRT |
 |---|---:|---:|---:|---:|
-| INPP4B *(artefact, discounted)* | −6.03 | −0.84 | 1.2e-03 | 4 |
-| POU2F2 | −5.14 | −0.49 | 1.5e-02 | 4 |
-| C1QB | −4.77 | −0.95 | 1.3e-02 | 3 |
-| ST8SIA4 | −4.64 | −0.90 | 1.0e-03 | 3 |
-| CD226 | −3.97 | −1.19 | 4.3e-03 | 3 |
-| **CXCL9** | −3.74 | −2.79 | 1.2e-04 | 3 |
-| TNFRSF1B | −3.58 | −0.71 | 2.9e-03 | 4 |
-| WARS | −3.44 | −0.57 | 1.6e-02 | 3 |
-| IL32 | −3.01 | −1.24 | 8.7e-04 | 3 |
-| GBP4 | −2.79 | −0.78 | 1.0e-02 | 3 |
+| filterByExpr, default (used in step 3) | 13,918 | 51 | 51 | 56 |
+| filterByExpr, min.count = 5 | 16,043 | 82 | 83 | 90 |
+| CPM > 1 in ≥ 12 | 18,131 | 136 | 135 | 145 |
+| CPM > 0.5 in ≥ 6 | 23,210 | 178 | 178 | 197 |
+| none | 38,810 | 155 | 121 | 149 |
 
-96 of 130 measured genes point the disease direction. Both columns negative: lower in a lesion than
-in uninvolved skin, and lower again in lesions that failed to repigment.
-
-### Pathway-level signatures in the response cohort
-
-| Signature | Diff NR − R | Patients | Random-set p |
-|---|---:|---:|---:|
-| KEGG_MELANOGENESIS | −0.26 | 0/4 NR higher | 0.0221 |
-| HALLMARK_WNT_BETA_CATENIN | −0.22 | 1/4 | 0.1231 |
-| SAUL_SEN_MAYO (senescence) | −0.25 | 1/4 | 0.3821 |
-| HALLMARK_INTERFERON_GAMMA_RESPONSE | −0.12 | 1/4 | 0.8369 |
-| HALLMARK_TNFA_SIGNALING_VIA_NFKB | −0.17 | 2/4 | 0.9217 |
-| HALLMARK_INFLAMMATORY_RESPONSE | −0.05 | 2/4 | 0.9535 |
-
-Melanogenesis is maximally consistent (all 4 patients), which is expected from depigmented tissue.
-The broad inflammatory Hallmark sets are null in this cohort — the signal is carried by the specific
-T-cell/NK/chemokine genes identified in step 7, not by generic inflammation sets.
+Range 51–197. **No combination reaches the published 40.** The filter moves the count most.
+Robust dispersion changes it by at most 1 gene once any filter is applied, and by 34 with none.
 
 ---
 
-## Step 7 — Pathway annotation (GSE311770)
+## Step 5 — Signature transfer between cohorts
 
-`results/07_pathway_disease/`
+![Step 5](../figures/05_signature_transfer.png)
 
-### Competitive random-set null
+**Figure 5.** (a) The lesional signature scored in the response cohort, one marker per patient, bar = mean.
+(b) The melanocyte-free part against 20,000 random lists of the same size.
 
-`ORA_random_null.csv` — 2,000 draws per stratum:
+Genes passing FDR < 0.05 in step 3, at most 200 per direction, no duplicates. Everything is on one scale:
+the paired difference divided by the gene's SD over the 8 samples.
 
-| Stratum | Genes | Sets at BH < 0.05 | Random median | Random 95th | Empirical p |
+| Part of the signature | Genes | NR − R | Lower in NR | Sign-flip p | Random-set p | Same test on raw log₂ |
+|---|---:|---:|---:|---:|---:|---:|
+| Whole | 162 | −0.40 | 4 of 4 | 0.125 | 1.0 × 10⁻⁴ | 5.0 × 10⁻⁵ |
+| Melanocyte genes only | 12 | −1.17 | 4 of 4 | 0.125 | 5.0 × 10⁻⁵ | 5.0 × 10⁻⁵ |
+| **Melanocyte-free** | 150 | −0.34 | 3 of 4 | 0.25 | 0.0033 | 0.0025 |
+
+**The two p-values answer different questions.** The random-set p asks whether this gene list is more
+extreme than arbitrary lists. The sign-flip p asks whether patients show it, cannot go below 0.125 with
+four pairs, and is not significant here. Step 9 asks what lies behind the random-set result.
+
+| Published gene set | NR − R | Lower in NR | Random-set p |
+|---|---:|---:|---:|
+| KEGG melanogenesis | −0.26 | 4 of 4 | 0.19 |
+| SenMayo (senescence) | −0.25 | 3 of 4 | 0.23 |
+| Hallmark WNT/β-catenin | −0.22 | 3 of 4 | 0.43 |
+| Hallmark TNF-α via NF-κB | −0.17 | 2 of 4 | 0.71 |
+| Hallmark interferon-γ response | −0.12 | 3 of 4 | 0.93 |
+| Hallmark inflammatory response | −0.05 | 2 of 4 | 1.00 |
+
+Random lists themselves average −0.20, because non-responding samples detect fewer genes. None
+of these sets differs from random lists, the interferon-γ response included.
+
+Largest changes among the 150 melanocyte-free genes (112 are lower on average in non-responding lesions):
+
+| Gene | log₂ NR − R | log₂FC in lesions | FDR in lesions | Lower in NR | Detected, R | Detected, NR |
+|---|---:|---:|---:|---:|---:|---:|
+| INPP4B | −6.03 | −0.86 | 0.0011 | 4 of 4 | 4/4 | 0/4 |
+| POU2F2 | −5.14 | −0.50 | 0.013 | 4 of 4 | 4/4 | 2/4 |
+| C1QB | −4.77 | −0.97 | 0.012 | 3 of 4 | 4/4 | 1/4 |
+| ST8SIA4 | −4.64 | −0.91 | 8.5 × 10⁻⁴ | 3 of 4 | 4/4 | 1/4 |
+| CD226 | −3.97 | −1.20 | 0.0038 | 3 of 4 | 4/4 | 1/4 |
+| TNFRSF1B | −3.58 | −0.72 | 0.0025 | 4 of 4 | 4/4 | 2/4 |
+| RGS5 | −3.48 | −0.38 | 0.011 | 3 of 4 | 3/4 | 1/4 |
+| WARS | −3.44 | −0.58 | 0.013 | 3 of 4 | 4/4 | 2/4 |
+| KCNMA1 | −3.38 | −0.83 | 0.0062 | 3 of 4 | 4/4 | 2/4 |
+| KCNAB2 | −3.33 | −1.08 | 0.016 | 2 of 4 | 2/4 | 0/4 |
+
+Most of these are genes that several non-responding samples do not detect at all, so the size of the
+change is not a measured ratio.
+
+---
+
+## Step 6 — Pathway annotation, response cohort
+
+![Step 6](../figures/06_pathway_response.png)
+
+**Figure 6.** (a) Gene sets at p < 0.01 for the 27 candidates against 2,000 random lists with the same
+detection pattern. (b) The same count for each label arrangement. (c) Preranked GSEA, sets at FDR < 0.25.
+
+- 0 of 12,387 sets reach BH < 0.05. 12 reach p < 0.01, which 78% of matched random lists equal or beat.
+- The true labels rank 4th of 8 for over-representation and 3rd of 8 for GSEA.
+- GSEA gives 15 sets at FDR < 0.25, led by BIOCARTA_INTEGRIN_PATHWAY (NES −1.84, FDR 0.022).
+
+**No pathway can be named from this cohort.**
+
+---
+
+## Step 7 — Pathway annotation, lesional cohort
+
+![Step 7](../figures/07_pathway_disease.png)
+
+**Figure 7.** (a) Enriched gene sets for the step-3 gene list, against random lists of the same size under
+the same correction. (b) Enrichment scores of the 975 sets scored in both cohorts. (c) Strongest sets in
+preranked GSEA.
+
+| Gene list | Genes | Sets at BH < 0.05 | Random median | Random 95th pct | p |
 |---|---:|---:|---:|---:|---:|
-| down in lesional [whole] | 39 | 53 | 0 | 0 | 0.000 |
-| down in lesional [melanocyte-only] | 13 | 20 | 0 | 0 | 0.000 |
-| down in lesional [melanocyte-free] | 26 | 27 | 0 | 0 | 0.000 |
-| up in lesional [whole] | 8 | **0** | 0 | 0 | 1.000 |
-| up in lesional [melanocyte-free] | 8 | **0** | 0 | 0 | 1.000 |
-| both directions [whole] | 47 | 20 | 0 | 0 | 0.000 |
-| both directions [melanocyte-only] | 13 | 20 | 0 | 0 | 0.000 |
-| both directions [melanocyte-free] | 34 | 6 | 0 | 0 | 0.001 |
+| down in lesional [whole] | 39 | 53 | 0 | 0 | 2.0 × 10⁻⁴ |
+| down in lesional [melanocyte-only] | 13 | 20 | 0 | 0 | 2.0 × 10⁻⁴ |
+| down in lesional [melanocyte-free] | 26 | 27 | 0 | 0 | 4.0 × 10⁻⁴ |
+| up in lesional [whole] | 8 | 0 | 0 | 0 | 1 |
+| up in lesional [melanocyte-free] | 8 | 0 | 0 | 0 | 1 |
+| both directions [whole] | 47 | 20 | 0 | 0 | 6.0 × 10⁻⁴ |
+| both directions [melanocyte-only] | 13 | 20 | 0 | 0 | 2.0 × 10⁻⁴ |
+| both directions [melanocyte-free] | 34 | 6 | 0 | 0 | 4.0 × 10⁻⁴ |
 
-Arbitrary gene lists of the same size give a median of **zero** significant sets, so the
-down-regulated strata are enriched beyond what list size alone explains. The **up**-regulated
-strata are not: nothing survives correction, empirical p = 1.
+5,000 random lists each. BH runs over all 11,174 testable sets for the real and the random lists alike.
+Nothing is enriched among the up-regulated genes.
 
-> **Correction (supersedes earlier versions of this table).** The counts above are roughly an
-> order of magnitude lower than those first reported here, and the "up in lesional" row has gone
-> from 9 significant sets to none. Two faults, both ours, inflated the originals:
->
-> 1. **Asymmetric multiple testing.** `ora()` dropped sets with zero overlap *before* applying BH,
->    so the real list was corrected over 338–2,694 tests while every random draw was corrected over
->    all 11,174 — up to 35× more lenient for the real list.
-> 2. **Unsigned-integer underflow.** The gene-set membership matrix is `uint8` for speed. The
->    random null summed it with an explicit `dtype=np.int32`; the real list did not, so
->    `overlap - 1` underflowed from `0` to 1.8e19 on every zero-overlap set and
->    `hypergeom.sf` returned **0** where it should return **1**. Those ~10,400 spurious zeros took
->    the lowest BH ranks and pushed each genuine hit to rank ≈10,448 of 11,174, where the BH factor
->    *n*/rank is 1.07 — that is, no correction at all.
->
-> Fault 2 was masked by fault 1: while zero-overlap sets were discarded before correction, their
-> bogus p-values never reached the BH step. Fixing only the first made the second visible and the
-> leniency worse, which is how it was caught. Both are fixed in
-> `scripts/07_pathway_annotation_disease.py`; the direction of the conclusion is unchanged for the
-> down-regulated strata, but every count is smaller and the "up in lesional / tissue regeneration"
-> enrichment was an artifact and is withdrawn.
-
-### Melanocyte-free over-representation
+Melanocyte-free, down in lesions, top 8 of 27:
 
 | Gene set | Overlap | Fold | BH | Genes |
 |---|---:|---:|---:|---|
-| GOCC_T_CELL_RECEPTOR_COMPLEX | 3/6 | 244.2 | 1.7e-03 | CD247, CD3G, SKAP1 |
-| GOBP_ADAPTIVE_IMMUNE_RESPONSE | 7/242 | 14.1 | 2.3e-03 | CD226, CD247, CD3G, CLEC10A, IL4I1, LEF1, SKAP1 |
-| GOMF_ORGANIC_ACID_BINDING | 5/107 | 22.8 | 6.6e-03 | COL11A1, HBA1, HBA2, PTGDS, RYR2 |
-| REACTOME_IMMUNOREGULATORY_INTERACTIONS_BETWEEN_A_LYMPHOID_AND_A_NON_LYMPHOID_CELL | 4/51 | 38.3 | 6.6e-03 | CD226, CD247, CD3G, CD96 |
-| GOBP_GAMMA_DELTA_T_CELL_ACTIVATION | 3/15 | 97.7 | 6.6e-03 | CD247, CD3G, LEF1 |
-| GOBP_MONOATOMIC_ION_TRANSMEMBRANE_TRANSPORT | 8/483 | 8.1 | 6.6e-03 | CCL21, FXYD6, KCNAB2, MMP9, NDUFS7, RYR2, SLC15A3, SLC26A7 |
-| WP_NETWORK_MAP_OF_SARS_COV_2_SIGNALING_PATHWAY | 5/128 | 19.1 | 8.5e-03 | CCL21, CD226, CD247, CD3G, SKAP1 |
-| GOBP_MONOATOMIC_CATION_TRANSMEMBRANE_TRANSPORT | 7/405 | 8.4 | 1.7e-02 | CCL21, FXYD6, KCNAB2, MMP9, NDUFS7, RYR2, SLC15A3 |
-| GOBP_ONE_CARBON_COMPOUND_TRANSPORT | 3/28 | 52.3 | 3.0e-02 | HBA1, HBA2, SLC26A7 |
-| GOBP_T_CELL_RECEPTOR_SIGNALING_PATHWAY | 4/94 | 20.8 | 3.2e-02 | CD226, CD247, CD3G, SKAP1 |
+| GOCC_T_CELL_RECEPTOR_COMPLEX | 3/6 | 244 | 0.0017 | CD247, CD3G, SKAP1 |
+| GOBP_ADAPTIVE_IMMUNE_RESPONSE | 7/242 | 14 | 0.0023 | CD226, CD247, CD3G, CLEC10A, IL4I1, LEF1, SKAP1 |
+| GOMF_ORGANIC_ACID_BINDING | 5/107 | 23 | 0.0066 | COL11A1, HBA1, HBA2, PTGDS, RYR2 |
+| REACTOME_IMMUNOREGULATORY_INTERACTIONS_BETWEEN_A_LYMPHOID_AND_A_NON_LYMPHOID_CELL | 4/51 | 38 | 0.0066 | CD226, CD247, CD3G, CD96 |
+| GOBP_GAMMA_DELTA_T_CELL_ACTIVATION | 3/15 | 98 | 0.0066 | CD247, CD3G, LEF1 |
+| GOBP_MONOATOMIC_ION_TRANSMEMBRANE_TRANSPORT | 8/483 | 8 | 0.0066 | CCL21, FXYD6, KCNAB2, MMP9, NDUFS7, RYR2, SLC15A3, SLC26A7 |
+| WP_NETWORK_MAP_OF_SARS_COV_2_SIGNALING_PATHWAY | 5/128 | 19 | 0.0085 | CCL21, CD226, CD247, CD3G, SKAP1 |
+| GOBP_MONOATOMIC_CATION_TRANSMEMBRANE_TRANSPORT | 7/405 | 8 | 0.017 | CCL21, FXYD6, KCNAB2, MMP9, NDUFS7, RYR2, SLC15A3 |
 
-Up in lesional (20 genes, 9 sets): Notch regulation (DLK2, DLX1, POSTN), primary alcohol catabolism
-(AKR1B10, SULT1E1), glycosaminoglycan binding (HMMR, LGR6, POSTN).
+**GSEA** scored 2,899 sets (GO left out for memory); 122 reach FDR < 0.05. By the name patterns in the script:
 
-The melanocyte-only stratum returns pigmentation at fold enrichments of 171–275 — circular by
-design, and the reason the decomposition exists.
+- **45 immune sets, all lower in lesions**: HALLMARK_INTERFERON_GAMMA_RESPONSE −2.60, WP_EXTRAFOLLICULAR_AND_FOLLICULAR_B_CELL_ACTIVATION_BY_SARS_COV_2 −2.51, HALLMARK_INTERFERON_ALPHA_RESPONSE −2.31, WP_ALLOGRAFT_REJECTION −2.29.
+- **20 proliferation sets, all higher**: HALLMARK_MYC_TARGETS_V1 +2.35, HALLMARK_E2F_TARGETS +2.19, HALLMARK_G2M_CHECKPOINT +2.13, WP_RETINOBLASTOMA_GENE_IN_CANCER +2.10.
 
-### GSEA
+**The cohorts do not converge.** Across 975 shared sets the scores correlate at r = +0.19, and 1 set
+passes FDR < 0.25 in both (KEGG_SYSTEMIC_LUPUS_ERYTHEMATOSUS).
 
-`GSEA.csv.gz` — 3,018 curated sets, 208 at FDR < 0.05.
-
-Immune, all negative: HALLMARK_INTERFERON_GAMMA_RESPONSE −2.57, WP_ALLOGRAFT_REJECTION −2.41,
-HALLMARK_INTERFERON_ALPHA_RESPONSE −2.35, KEGG_INTESTINAL_IMMUNE_NETWORK_FOR_IGA −2.28,
-REACTOME_COMPLEMENT_CASCADE −2.28, KEGG_GRAFT_VERSUS_HOST_DISEASE −2.24,
-KEGG_AUTOIMMUNE_THYROID_DISEASE −2.22, REACTOME_INTERFERON_ALPHA_BETA_SIGNALING −2.22,
-KEGG_ALLOGRAFT_REJECTION −2.20, REACTOME_PD_1_SIGNALING −2.14, KEGG_ASTHMA −2.10.
-
-Proliferation, all positive: HALLMARK_MYC_TARGETS_V1 +2.54, HALLMARK_E2F_TARGETS +2.35,
-HALLMARK_G2M_CHECKPOINT +2.27, WP_RETINOBLASTOMA_GENE_IN_CANCER +2.27,
-REACTOME_RRNA_PROCESSING +2.15.
-
-21 immune sets pass FDR < 0.05 and every one is negative; 7 proliferation sets pass and every one
-is positive.
-
-### Cross-cohort convergence — a negative result
-
-`convergence.csv`, `GSEA_both_datasets.csv`
-
-| Gene set | GSE311770 | GSE256271 |
+| Set | Lesional cohort | Response cohort |
 |---|---|---|
-| REACTOME_KERATINIZATION | NES +0.91, FDR 0.825 | NES +1.85, FDR 0.105 |
-| REACTOME_FORMATION_OF_THE_CORNIFIED_ENVELOPE | NES +0.91, FDR 0.825 | NES +1.85, FDR 0.105 |
-| BIOCARTA_INTEGRIN_PATHWAY | NES −1.17, FDR 0.552 | NES −1.84, FDR 0.022 |
-| REACTOME_COLLAGEN_CHAIN_TRIMERIZATION | NES +1.41, FDR 0.251 | NES +1.96, FDR 0.115 |
+| REACTOME_KERATINIZATION | +0.92, FDR 0.85 | +1.85, FDR 0.11 |
+| BIOCARTA_INTEGRIN_PATHWAY | −1.34, FDR 0.44 | −1.84, FDR 0.02 |
+| REACTOME_COLLAGEN_CHAIN_TRIMERIZATION | +1.43, FDR 0.31 | +1.96, FDR 0.12 |
 
-Across 974 sets scored in both cohorts, NES correlation is **r = +0.196**, and exactly **one** set
-reaches FDR < 0.25 in both (KEGG_SYSTEMIC_LUPUS_ERYTHEMATOSUS, −2.07 and −1.65, same direction).
+---
 
-An earlier reading of this project held that keratinisation converged across the two cohorts. That
-was based on comparing top-hit lists by eye and is **withdrawn**. HRNR genuinely is the strongest
-upregulated gene in GSE311770 (+4.28, FDR 0.011) but it is an isolated gene, not a replicating
-programme. Collagen trimerisation is the only axis worth revisiting, and it is marginal in both.
+## Step 8 — Marker panels per patient
+
+![Step 8](../figures/08_marker_panels.png)
+
+**Figure 8.** Change in each panel's score between a patient's lesion and their own non-lesional skin.
+One marker per patient, n = 24, bar = mean, coloured where FDR < 0.05.
+
+| Panel | Genes | Mean change | Patients down | Patients up | p (paired t) | FDR |
+|---|---:|---:|---:|---:|---:|---:|
+| Melanocyte | 11 | −1.29 | 23 | 1 | 3.0 × 10⁻⁹ | 3.6 × 10⁻⁸ |
+| **Immune / interferon** | 20 | −0.67 | 22 | 2 | 2.4 × 10⁻⁵ | 1.4 × 10⁻⁴ |
+| Phosphodiesterase | 7 | −0.43 | 15 | 9 | 0.0016 | 0.0064 |
+| Proliferation | 12 | +0.54 | 7 | 17 | 0.0051 | 0.015 |
+| Haemoglobin | 8 | −0.44 | 16 | 8 | 0.0095 | 0.021 |
+| Adhesion / basement membrane | 12 | +0.22 | 6 | 18 | 0.011 | 0.021 |
+| Notch | 10 | +0.19 | 7 | 17 | 0.047 | 0.08 |
+| Keratinocyte differentiation | 10 | +0.15 | 11 | 13 | 0.24 | 0.36 |
+| Hair-follicle structure | 18 | −0.09 | 11 | 13 | 0.28 | 0.37 |
+| Bulge stem cell | 10 | −0.07 | 12 | 12 | 0.58 | 0.69 |
+| Senescence | 7 | −0.06 | 12 | 12 | 0.63 | 0.69 |
+| WNT | 10 | 0.00 | 11 | 13 | 1.00 | 1.00 |
+
+The melanocyte result is circular, because missing melanocytes define a lesion. The immune result is not.
+Immune signal is also lower than in the skin next to the lesion (−0.72, 22 of 23 patients, p = 2.8 × 10⁻⁴),
+while that perilesional skin does not differ from non-lesional skin (−0.02, p = 0.93). Against healthy controls
+lesions are lower by −0.35 (p = 0.018, FDR 0.043).
+
+---
+
+## Step 9 — Confound checks
+
+![Step 9](../figures/09_confound_checks.png)
+
+**Figure 9.** (a) Per-patient immune change against three confounds in the lesional cohort, n = 24; diamond =
+immune change expected when the confound does not change. (b) The melanocyte-free signature against random
+lists matched on detection and expression. (c) The same, patient by patient.
+
+### Lesional cohort: the immune drop holds
+
+| Confound | r | R² | p | Immune change at zero | p |
+|---|---:|---:|---:|---:|---:|
+| Melanocyte loss | 0.09 | 0.01 | 0.69 | −0.57 | 0.056 |
+| Blood content (haemoglobin) | 0.42 | 0.18 | 0.042 | −0.52 | 9.9 × 10⁻⁴ |
+| Follicle content (bulge genes) | −0.17 | 0.03 | 0.43 | −0.68 | 2.6 × 10⁻⁵ |
+
+Blood content explains part of the drop and leaves most of it. Almost every lesion lost melanocytes, so the
+melanocyte row extrapolates and is the least certain.
+
+### Response cohort: the signal rests on one patient
+
+| Check | Genes | NR − R | Random mean | Lower in NR | Random-set p |
+|---|---:|---:|---:|---:|---:|
+| Step 5 as is | 150 | −0.34 | −0.20 | 3 of 4 | 0.0033 |
+| Random lists matched on detection and expression | 150 | −0.34 | −0.20 | 3 of 4 | 0.0053 |
+| Without all-or-nothing genes (matched) | 149 | −0.33 | −0.21 | 3 of 4 | 0.0087 |
+| Only genes detected in all 8 samples | 47 | −0.16 | −0.01 | 3 of 4 | 0.10 |
+| Without patient 1 (matched) | 150 | −0.28 | −0.24 | 2 of 3 | 0.23 |
+| Without patient 2 (matched) | 150 | −0.42 | −0.25 | 2 of 3 | 0.0026 |
+| Without patient 3 (matched) | 150 | −0.46 | −0.29 | 3 of 3 | 0.0057 |
+| Without patient 4 (matched) | 150 | −0.20 | −0.04 | 2 of 3 | 0.0031 |
+
+| Patient | Signature | Matched random lists (95% range) | Excess | Share of excess | Genes detected, R → NR |
+|---|---:|---:|---:|---:|---:|
+| 1 | −0.52 | −0.11 (−0.35 to +0.13) | −0.41 | 76% | 0.60 → 0.55 |
+| 2 | −0.08 | −0.07 (−0.24 to +0.11) | −0.02 | 3% | 0.75 → 0.70 |
+| 3 | +0.01 | +0.07 (−0.12 to +0.25) | −0.06 | 10% | 0.67 → 0.72 |
+| 4 | −0.76 | −0.71 (−0.92 to −0.49) | −0.06 | 10% | 0.75 → 0.43 |
+
+**Patient 1 supplies 76% of the excess.** The other three lie inside the range of matched random
+lists, and without patient 1 the result is gone (p = 0.23). Patient 4's large drop is matched by
+random lists, because that non-responding library detects far fewer genes. Restricted to genes seen in
+every sample, the signature is not significant (p = 0.10).
