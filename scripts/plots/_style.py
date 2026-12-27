@@ -48,7 +48,7 @@ def num(x, fmt="+.2f"):
 
 def pval(p):
     """p to two figures, never as a bare zero."""
-    if p < 0.001:
+    if p < 0.00095:
         m, e = f"{p:.0e}".split("e")
         return f"{m}×10$^{{{int(e)}}}$"
     return f"{p:.2g}" if p < 0.095 else f"{p:.2f}"
@@ -63,13 +63,18 @@ def panel_title(ax, s, dx=0.0):
     ax.set_title(s, pad=8, x=dx)
 
 
+WORDS = {"ifn": "IFN", "myc": "MYC", "e2f": "E2F", "g2m": "G2M", "rrna": "rRNA", "mrna": "mRNA",
+         "tcr": "TCR", "iga": "IgA", "dna": "DNA", "nk": "NK", "v1": "V1", "v2": "V2", "hiv": "HIV",
+         "g1": "G1", "sars": "SARS", "cov": "CoV", "gpr143": "GPR143", "pd": "PD", "b": "B", "t": "T"}
+
+
 def pretty(name, width=44):
-    """MSigDB set name to words, keeping the source as a short prefix."""
+    """MSigDB set name to words, with its source in brackets."""
     src, _, rest = name.partition("_")
-    s = rest.replace("_", " ").lower()
-    for a in ("ifn", "myc", "e2f", "g2m", "rrna", "tcr", "iga", "pd 1", "dna", "nk", "v1", "v2"):
-        s = " ".join(w.upper() if w == a else w for w in s.split(" "))
-    s = s[:1].upper() + s[1:]
+    s = " ".join(WORDS.get(w, w) for w in rest.lower().split("_"))
+    if s.split(" ")[0] not in WORDS.values():
+        s = s[:1].upper() + s[1:]
+    s = s.replace("G1 s transition", "G1/S transition").replace("SARS CoV 2", "SARS-CoV-2")
     return (s if len(s) <= width else s[:width - 1].rstrip() + "…") + f" ({src})"
 
 

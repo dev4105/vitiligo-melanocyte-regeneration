@@ -4,7 +4,7 @@ import pandas as pd
 from _style import DOWN, INK, MUTED, NEUTRAL, UP, WIDTH, letter, panel_title, plt, run
 
 # gene: label offset in points, and side
-LABELS = {"TRPM1": (-5, 0, "right"), "DCT": (0, 6, "center"), "BCAN": (-5, 0, "right"),
+LABELS = {"TRPM1": (-5, 0, "right"), "DCT": (-5, 0, "right"), "BCAN": (-5, 0, "right"),
           "TYRP1": (-5, 3, "right"), "PMEL": (-5, -3, "right"), "MLANA": (-5, 0, "right"),
           "CXCL13": (-5, 0, "right"), "HBA2": (-5, 0, "right"), "HBM": (-5, 0, "right"),
           "POSTN": (5, 0, "left"), "LGR6": (5, 0, "left")}
@@ -32,10 +32,9 @@ def build(res, data):
         if g in de.index and hit[g]:
             ax.annotate(g, (de.log2FC[g], y[g]), xytext=(dx, dy), textcoords="offset points",
                         fontsize=8, style="italic", ha=ha, va="center")
-    lim = np.ceil(de.log2FC.abs().max()) + 1
-    ax.set(xlim=(-lim, lim), ylim=(-0.3, y.max() * 1.2),
+    ax.set(xlim=(-8.3, 4.3), ylim=(-0.3, y.max() * 1.2),
            xlabel="log2 fold change, lesional vs own non-lesional", ylabel="−log10 p")
-    ax.text(0.02, 0.98, f"{dn.sum()} named genes down", transform=ax.transAxes, va="top", color=DOWN, fontsize=9)
+    ax.text(0.02, 0.98, f"{dn.sum()} down", transform=ax.transAxes, va="top", color=DOWN, fontsize=9)
     ax.text(0.98, 0.98, f"{up.sum()} up", transform=ax.transAxes, va="top", ha="right", color=UP, fontsize=9)
     panel_title(ax, "Pigment genes fall furthest in a lesion")
     letter(ax, "a", dx=-0.12)
@@ -45,7 +44,7 @@ def build(res, data):
            "plate_adjusted": ("s", "#7d7d78", "ours, plate-adjusted", 0.0),
            "paired": ("D", DOWN, "ours, paired", 0.2)}
     for i in range(5):
-        bx.axhline(i + 0.5, color="#e3e3de", lw=0.8, zorder=0)
+        bx.axhline(i + 0.5, xmax=0.33 if i == 4 else 1, color="#e3e3de", lw=0.8, zorder=0)
     for m, (mk, c, lab, off) in sty.items():
         s = summ[summ.model == m]
         bx.scatter(s.DEG, s.contrast.map(pos) + off, marker=mk, s=26, color=c, label=lab, zorder=3)

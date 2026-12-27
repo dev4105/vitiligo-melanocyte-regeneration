@@ -36,13 +36,15 @@ def build(res, data):
     axC.axvline(0, color=NEUTRAL, lw=0.7)
     axC.scatter(both.NES_GSE311770, both.NES_GSE256271, s=5, color="#a9a9a3", lw=0)
     sig = both[(both["FDR q-val_GSE311770"] < 0.25) & (both["FDR q-val_GSE256271"] < 0.25)]
-    axC.scatter(sig.NES_GSE311770, sig.NES_GSE256271, s=22, color=INK, marker="D")
+    axC.scatter(sig.NES_GSE311770, sig.NES_GSE256271, s=22, color=INK, marker="D",
+                label=f"FDR < 0.25 in both: {len(sig)}")
+    axC.legend(loc="upper left", bbox_to_anchor=(-0.03, 0.93), handletextpad=0.1, borderaxespad=0)
     axC.set(xlabel="lesional vs non-lesional (NES)", ylabel="non-responding vs\nresponding (NES)",
-            xlim=(-3, 3), ylim=(-2.6, 3.1))
-    axC.text(0.03, 0.97, f"r = {r:+.2f}, {len(both)} sets\n◆ FDR < 0.25 in both: {len(sig)}",
+            xlim=(-3, 3), ylim=(-2.6, 4.2))
+    axC.text(0.03, 0.97, f"r = {r:+.2f}, {len(both)} sets",
              transform=axC.transAxes, va="top", fontsize=8)
     panel_title(axC, "The two cohorts barely agree", dx=-0.1)
-    letter(axC, "c", dx=-0.2)
+    letter(axC, "b", dx=-0.2)
 
     s = g[g["FDR q-val"] < 0.05]
     neg = s[s.NES < 0].sort_values("NES").head(9)
@@ -58,7 +60,7 @@ def build(res, data):
             ylim=(-0.7, len(show) - 0.3))
     n_neg, n_pos = int((s.NES < 0).sum()), int((s.NES > 0).sum())
     panel_title(axB, f"Strongest sets at FDR < 0.05 ({n_neg} fall, {n_pos} rise): top 9 and top 7", dx=-0.86)
-    letter(axB, "b", dx=-0.90)
+    letter(axB, "c", dx=-0.90)
     return fig
 
 

@@ -104,6 +104,8 @@ def allornothing_null(counts, R, NR):
     det = counts > 0
     pairs = list(zip(R, NR))
     rows = []
+    # g1 holds the samples labelled non-responding under a configuration, g2 the
+    # ones labelled responding. Under the true labels these are the real groups.
     for f in C.flip_configs(len(pairs)):
         g1 = [nr if s > 0 else r for (r, nr), s in zip(pairs, f)]
         g2 = [r if s > 0 else nr for (r, nr), s in zip(pairs, f)]
@@ -112,7 +114,7 @@ def allornothing_null(counts, R, NR):
         rows.append({
             "config": ("OBSERVED" if (f > 0).all() else
                        "swap P" + ",".join(str(i + 1) for i, s in enumerate(f) if s < 0)),
-            "exclusive_group1": int(a.sum()), "exclusive_group2": int(b.sum()),
+            "only_in_NR_as_labelled": int(a.sum()), "only_in_R_as_labelled": int(b.sum()),
             "total": int(a.sum() + b.sum())})
     tab = pd.DataFrame(rows)
 

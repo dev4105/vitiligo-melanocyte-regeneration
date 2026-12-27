@@ -23,7 +23,7 @@ def build(res, data):
     ax.set_ylim(0, share.max() * 1.25)
     ax.text(0.97, 0.93, f"real list: {o} sets\np = {p:.2f}", transform=ax.transAxes,
             ha="right", va="top", fontsize=8)
-    ax.set(xlabel=f"gene sets at p < 0.01 (top 1% of lists stacked at {cap}+)", ylabel="random lists (%)")
+    ax.set(xlabel=f"gene sets at p < 0.01\n(last bar: {cap} or more)", ylabel="random lists (%)")
     panel_title(ax, "No more pathway hits than random lists")
     letter(ax, "a", dx=-0.13)
 
@@ -51,11 +51,11 @@ def build(res, data):
     for mk, sel in (("v", q.NES.values < 0), ("^", q.NES.values > 0)):
         ax.scatter(q.NES.values[sel], y[sel], marker=mk, s=38, color=c[sel], zorder=3)
     for yy, (_, r) in zip(y, q.iterrows()):
-        ax.text(r.NES + (0.07 if r.NES > 0 else -0.07), yy, f"{r['FDR q-val']:.2f}",
+        ax.text(r.NES + (0.12 if r.NES > 0 else -0.12), yy, f"{r['FDR q-val']:.2f}",
                 va="center", ha="left" if r.NES > 0 else "right", fontsize=7)
     ax.axvline(0, color=NEUTRAL, lw=0.8)
     ax.set_yticks(y, [pretty(t, 52) for t in q.Term])
-    ax.set(xlabel="normalised enrichment score (positive = higher in non-responding); number = FDR",
+    ax.set(xlabel="normalised enrichment score\n(positive = higher in non-responding; number = FDR)",
            xlim=(-2.7, 2.7), ylim=(-0.7, len(q) - 0.3))
     panel_title(ax, f"Rank-based test: {n} sets at the loose FDR < 0.25"
                     + (", strongest 12 shown" if n > 12 else ""), dx=-0.62)
