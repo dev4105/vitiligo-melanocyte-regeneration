@@ -1,0 +1,16 @@
+"filter","robust","test","genes_tested","DEG","up","down","published","difference"
+"filterByExpr (default)",TRUE,"glmQLFTest",13918,51,9,42,40,11
+"filterByExpr (default)",FALSE,"glmQLFTest",13918,51,9,42,40,11
+"filterByExpr (default)",FALSE,"glmLRT",13918,56,13,43,40,16
+"filterByExpr min.count=5",TRUE,"glmQLFTest",16043,82,14,68,40,42
+"filterByExpr min.count=5",FALSE,"glmQLFTest",16043,83,14,69,40,43
+"filterByExpr min.count=5",FALSE,"glmLRT",16043,90,19,71,40,50
+"CPM>1 in >=12 samples",TRUE,"glmQLFTest",18131,136,25,111,40,96
+"CPM>1 in >=12 samples",FALSE,"glmQLFTest",18131,135,25,110,40,95
+"CPM>1 in >=12 samples",FALSE,"glmLRT",18131,145,33,112,40,105
+"CPM>0.5 in >=6 samples",TRUE,"glmQLFTest",23210,178,30,148,40,138
+"CPM>0.5 in >=6 samples",FALSE,"glmQLFTest",23210,178,30,148,40,138
+"CPM>0.5 in >=6 samples",FALSE,"glmLRT",23210,197,45,152,40,157
+"any count > 0 (no filter)",TRUE,"glmQLFTest",38810,155,30,125,40,115
+"any count > 0 (no filter)",FALSE,"glmQLFTest",38810,121,29,92,40,81
+"any count > 0 (no filter)",FALSE,"glmLRT",38810,149,36,113,40,109
