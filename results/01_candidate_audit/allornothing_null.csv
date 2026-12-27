@@ -1,9 +1,9 @@
-config,exclusive_group1,exclusive_group2,total
-OBSERVED,4,22,26
-swap P4,21,1,22
-swap P3,2,36,38
-"swap P3,4",11,3,14
-swap P2,0,14,14
-"swap P2,4",19,6,25
-"swap P2,3",4,22,26
-"swap P2,3,4",14,2,16
+config,only_in_NR_as_labelled,only_in_R_as_labelled,total,expected_from_detection_rates
+OBSERVED,4,22,26,23.24238536771578
+swap P4,21,1,22,21.68137905754613
+swap P3,2,36,38,25.692796192475566
+"swap P3,4",11,3,14,20.44017196305042
+swap P2,0,14,14,21.446577666162433
+"swap P2,4",19,6,25,23.580126384856584
+"swap P2,3",4,22,26,23.21474525735682
+"swap P2,3,4",14,2,16,21.701818110836257

@@ -1,11 +1,9 @@
-LIMITATIONS of the GSE311770 pathway annotation (06b)
+LIMITATIONS of the GSE311770 pathway annotation (script 07)
 ==========================================================
 
 Background. Enrichment is against the 12,699 genes that were
-tested and carry a symbol, not against all human genes. 2,104 Ensembl IDs
-in the edgeR output had no symbol in the annotation used here and are
-absent from every test below; they include novel and non-coding loci, and
-one of them (ENSG00000283183) is among the strongest upregulated genes.
+tested and carry a symbol, not against all human genes. 1,210 tested genes
+have no symbol in the annotation used and are absent from every test below, among them ENSG00000283183, ENSG00000264767, ENSG00000274656, ENSG00000276047, which passes both thresholds.
 A pathway test cannot see a gene it cannot name.
 
 Circularity. A vitiligo lesion is defined by absent melanocytes, so
@@ -26,11 +24,9 @@ better than obscure ones, so enrichment partly tracks study effort.
 Sets were also resized to their membership among the tested genes; a
 nominally large set can be a handful of genes here.
 
-Design. The paired model is the better analysis but is NOT what the
-source publication ran: on the three within-patient contrasts the
-published DEG counts match an unpaired model (deviation 30 across the
-three) and not a paired one (deviation 159). Results here therefore
-differ from the paper's by design, deliberately.
+Design. The paired model is the one the source publication states for
+its within-patient comparisons. The DEG counts still differ from the
+published ones; script 04 shows how far the unstated gene filter moves them.
 
 Covariates. Age and sex are absent from GEO and cannot be adjusted;
 the paper reports that patients and controls differ in both. Plate was
@@ -40,9 +36,9 @@ the paired model already blocks on patient.
 
 Competitive null. For the melanocyte-free strata the empirical
 p-values against random gene lists of the same size were:
-  down in lesional [melanocyte-free]         27 hits, random median 0, p = 0.000
-  up in lesional [melanocyte-free]            0 hits, random median 0, p = 1.000
-  both directions [melanocyte-free]           6 hits, random median 0, p = 0.001
+  down in lesional [melanocyte-free]         27 hits, random median 0, p = 0.0004
+  up in lesional [melanocyte-free]            0 hits, random median 0, p = 1.0000
+  both directions [melanocyte-free]           6 hits, random median 0, p = 0.0004
 A non-significant value means this gene list gives no more pathway
 hits than an arbitrary list of its size drawn from the same
 background, whatever the individual BH values suggest.

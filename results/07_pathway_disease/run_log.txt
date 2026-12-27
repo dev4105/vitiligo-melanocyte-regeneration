@@ -12,7 +12,7 @@
 
 === Gene set libraries ===
    BioCarta            292 sets
-   GO_BP            10,461 sets
+   GO               10,461 sets
    Hallmark             50 sets
    KEGG                186 sets
    PID                 196 sets
@@ -28,55 +28,103 @@
 === 2. Over-representation, split by melanocyte membership ===
 
    down in lesional [whole]  (39 genes)
-     53 sets at BH < 0.05; arbitrary 39-gene lists give a median of 0 (95th pct 0), empirical p = 0.000
-     GO_BP        GOBP_MONOATOMIC_ION_TRANSMEMBRANE_TRANSPORT          12/483 fold 8.1 BH 1.27e-04
-     GO_BP        GOBP_MONOATOMIC_CATION_TRANSMEMBRANE_TRANSPORT       11/405 fold 8.8 BH 1.27e-04
-     GO_BP        GOBP_MONOATOMIC_CATION_TRANSPORT                     11/496 fold 7.2 BH 6.68e-04
+     53 sets at BH < 0.05; arbitrary 39-gene lists give a median of 0 (95th pct 0), empirical p = 0.0002
+     GO           GOBP_MONOATOMIC_ION_TRANSMEMBRANE_TRANSPORT          12/483 fold 8.1 BH 1.27e-04
+     GO           GOBP_MONOATOMIC_CATION_TRANSMEMBRANE_TRANSPORT       11/405 fold 8.8 BH 1.27e-04
+     GO           GOBP_MONOATOMIC_CATION_TRANSPORT                     11/496 fold 7.2 BH 6.68e-04
 
    down in lesional [melanocyte-only]  (13 genes)
-     20 sets at BH < 0.05; arbitrary 13-gene lists give a median of 0 (95th pct 0), empirical p = 0.000
+     20 sets at BH < 0.05; arbitrary 13-gene lists give a median of 0 (95th pct 0), empirical p = 0.0002
      WikiPathways WP_GPR143_IN_MELANOCYTES_AND_RETINAL_PIGMENT_EPITHEL 4/24 fold 162.8 BH 7.29e-05
-     GO_BP        GOBP_PIGMENTATION                                    5/83 fold 58.8 BH 7.29e-05
-     GO_BP        GOBP_DEVELOPMENTAL_PIGMENTATION                      4/35 fold 111.6 BH 1.26e-04
+     GO           GOBP_PIGMENTATION                                    5/83 fold 58.8 BH 7.29e-05
+     GO           GOBP_DEVELOPMENTAL_PIGMENTATION                      4/35 fold 111.6 BH 1.26e-04
 
    down in lesional [melanocyte-free]  (26 genes)
-     27 sets at BH < 0.05; arbitrary 26-gene lists give a median of 0 (95th pct 0), empirical p = 0.000
-     GO_BP        GOCC_T_CELL_RECEPTOR_COMPLEX                         3/6 fold 244.2 BH 1.70e-03
-     GO_BP        GOBP_ADAPTIVE_IMMUNE_RESPONSE                        7/242 fold 14.1 BH 2.26e-03
-     GO_BP        GOMF_ORGANIC_ACID_BINDING                            5/107 fold 22.8 BH 6.57e-03
+     27 sets at BH < 0.05; arbitrary 26-gene lists give a median of 0 (95th pct 0), empirical p = 0.0004
+     GO           GOCC_T_CELL_RECEPTOR_COMPLEX                         3/6 fold 244.2 BH 1.70e-03
+     GO           GOBP_ADAPTIVE_IMMUNE_RESPONSE                        7/242 fold 14.1 BH 2.26e-03
+     GO           GOMF_ORGANIC_ACID_BINDING                            5/107 fold 22.8 BH 6.57e-03
 
    up in lesional [whole]  (8 genes)
-     0 sets at BH < 0.05; arbitrary 8-gene lists give a median of 0 (95th pct 0), empirical p = 1.000
-     GO_BP        GOBP_TISSUE_REGENERATION                             2/40 fold 79.4 BH 1.00e+00
-     GO_BP        GOMF_HEPARIN_BINDING                                 2/83 fold 38.2 BH 1.00e+00
-     GO_BP        GOBP_REGENERATION                                    2/117 fold 27.1 BH 1.00e+00
+     0 sets at BH < 0.05; arbitrary 8-gene lists give a median of 0 (95th pct 0), empirical p = 1.0000
+     GO           GOBP_TISSUE_REGENERATION                             2/40 fold 79.4 BH 1.00e+00
+     GO           GOMF_HEPARIN_BINDING                                 2/83 fold 38.2 BH 1.00e+00
+     GO           GOBP_REGENERATION                                    2/117 fold 27.1 BH 1.00e+00
 
    up in lesional [melanocyte-free]  (8 genes)
-     0 sets at BH < 0.05; arbitrary 8-gene lists give a median of 0 (95th pct 0), empirical p = 1.000
-     GO_BP        GOBP_TISSUE_REGENERATION                             2/40 fold 79.4 BH 1.00e+00
-     GO_BP        GOMF_HEPARIN_BINDING                                 2/83 fold 38.2 BH 1.00e+00
-     GO_BP        GOBP_REGENERATION                                    2/117 fold 27.1 BH 1.00e+00
+     0 sets at BH < 0.05; arbitrary 8-gene lists give a median of 0 (95th pct 0), empirical p = 1.0000
+     GO           GOBP_TISSUE_REGENERATION                             2/40 fold 79.4 BH 1.00e+00
+     GO           GOMF_HEPARIN_BINDING                                 2/83 fold 38.2 BH 1.00e+00
+     GO           GOBP_REGENERATION                                    2/117 fold 27.1 BH 1.00e+00
 
    both directions [whole]  (47 genes)
-     20 sets at BH < 0.05; arbitrary 47-gene lists give a median of 0 (95th pct 0), empirical p = 0.000
-     GO_BP        GOBP_MONOATOMIC_ION_TRANSMEMBRANE_TRANSPORT          12/483 fold 6.7 BH 1.05e-03
-     GO_BP        GOBP_MONOATOMIC_CATION_TRANSMEMBRANE_TRANSPORT       11/405 fold 7.3 BH 1.05e-03
-     GO_BP        GOCC_T_CELL_RECEPTOR_COMPLEX                         3/6 fold 135.1 BH 3.51e-03
+     20 sets at BH < 0.05; arbitrary 47-gene lists give a median of 0 (95th pct 0), empirical p = 0.0006
+     GO           GOBP_MONOATOMIC_ION_TRANSMEMBRANE_TRANSPORT          12/483 fold 6.7 BH 1.05e-03
+     GO           GOBP_MONOATOMIC_CATION_TRANSMEMBRANE_TRANSPORT       11/405 fold 7.3 BH 1.05e-03
+     GO           GOCC_T_CELL_RECEPTOR_COMPLEX                         3/6 fold 135.1 BH 3.51e-03
 
    both directions [melanocyte-only]  (13 genes)
-     20 sets at BH < 0.05; arbitrary 13-gene lists give a median of 0 (95th pct 0), empirical p = 0.000
+     20 sets at BH < 0.05; arbitrary 13-gene lists give a median of 0 (95th pct 0), empirical p = 0.0002
      WikiPathways WP_GPR143_IN_MELANOCYTES_AND_RETINAL_PIGMENT_EPITHEL 4/24 fold 162.8 BH 7.29e-05
-     GO_BP        GOBP_PIGMENTATION                                    5/83 fold 58.8 BH 7.29e-05
-     GO_BP        GOBP_DEVELOPMENTAL_PIGMENTATION                      4/35 fold 111.6 BH 1.26e-04
+     GO           GOBP_PIGMENTATION                                    5/83 fold 58.8 BH 7.29e-05
+     GO           GOBP_DEVELOPMENTAL_PIGMENTATION                      4/35 fold 111.6 BH 1.26e-04
 
    both directions [melanocyte-free]  (34 genes)
-     6 sets at BH < 0.05; arbitrary 34-gene lists give a median of 0 (95th pct 0), empirical p = 0.001
-     GO_BP        GOCC_T_CELL_RECEPTOR_COMPLEX                         3/6 fold 186.8 BH 3.90e-03
-     GO_BP        GOBP_ADAPTIVE_IMMUNE_RESPONSE                        7/242 fold 10.8 BH 1.62e-02
-     GO_BP        GOBP_GAMMA_DELTA_T_CELL_ACTIVATION                   3/15 fold 74.7 BH 2.19e-02
+     6 sets at BH < 0.05; arbitrary 34-gene lists give a median of 0 (95th pct 0), empirical p = 0.0004
+     GO           GOCC_T_CELL_RECEPTOR_COMPLEX                         3/6 fold 186.8 BH 3.90e-03
+     GO           GOBP_ADAPTIVE_IMMUNE_RESPONSE                        7/242 fold 10.8 BH 1.62e-02
+     GO           GOBP_GAMMA_DELTA_T_CELL_ACTIVATION                   3/15 fold 74.7 BH 2.19e-02
 
 === 4. Preranked GSEA over the whole ranked list ===
-   gseapy not installed - GSEA skipped
+   BioCarta            264 sets scored at 1000 permutations
+   GO               left out (--gsea-exclude)
+   Hallmark             50 sets scored at 1000 permutations
+   KEGG                184 sets scored at 1000 permutations
+   PID                 195 sets scored at 1000 permutations
+   Reactome          1,473 sets scored at 1000 permutations
+   SenMayo               1 sets scored at 1000 permutations
+   WikiPathways        732 sets scored at 1000 permutations
+   2,899 sets scored; 122 at FDR < 0.05 (86 negative, 36 positive), 475 at FDR < 0.25
+   immune: 45 sets at FDR < 0.05, 45 negative, 0 positive
+   proliferation: 20 sets at FDR < 0.05, 0 negative, 20 positive
+
+   strongest sets by |NES| among those at FDR < 0.05:
+     -2.60  FDR 0.000  Hallmark    HALLMARK_INTERFERON_GAMMA_RESPONSE
+     -2.51  FDR 0.000  WikiPathways WP_EXTRAFOLLICULAR_AND_FOLLICULAR_B_CELL_ACTIVATION_BY_S
+     +2.35  FDR 0.000  Hallmark    HALLMARK_MYC_TARGETS_V1
+     -2.31  FDR 0.000  Hallmark    HALLMARK_INTERFERON_ALPHA_RESPONSE
+     -2.29  FDR 0.000  WikiPathways WP_ALLOGRAFT_REJECTION
+     -2.24  FDR 0.000  WikiPathways WP_GPR143_IN_MELANOCYTES_AND_RETINAL_PIGMENT_EPITHELIUM_
+     -2.23  FDR 0.000  KEGG        KEGG_INTESTINAL_IMMUNE_NETWORK_FOR_IGA_PRODUCTION
+     -2.22  FDR 0.000  WikiPathways WP_NETWORK_MAP_OF_SARS_COV_2_SIGNALING_PATHWAY
+     -2.19  FDR 0.000  Reactome    REACTOME_INTERFERON_ALPHA_BETA_SIGNALING
+     +2.19  FDR 0.000  Hallmark    HALLMARK_E2F_TARGETS
+     -2.18  FDR 0.000  KEGG        KEGG_ASTHMA
+     -2.17  FDR 0.000  KEGG        KEGG_AUTOIMMUNE_THYROID_DISEASE
+     -2.17  FDR 0.000  KEGG        KEGG_ALLOGRAFT_REJECTION
+     -2.16  FDR 0.000  Reactome    REACTOME_GENERATION_OF_SECOND_MESSENGER_MOLECULES
+     -2.14  FDR 0.000  KEGG        KEGG_GRAFT_VERSUS_HOST_DISEASE
+     -2.14  FDR 0.000  Reactome    REACTOME_PD_1_SIGNALING
+     +2.13  FDR 0.000  Hallmark    HALLMARK_G2M_CHECKPOINT
+     -2.11  FDR 0.001  Reactome    REACTOME_CELL_EXTRACELLULAR_MATRIX_INTERACTIONS
 
 === 5. Cross-dataset convergence with GSE256271 (script 06) ===
-   no comparison table given, or no GSEA run - convergence test skipped
+   975 sets scored in both; NES correlation r = +0.193
+   (a disease contrast and a treatment-response contrast are different questions,
+    so a high correlation is NOT expected; this is a check for shared axes)
+
+   1 sets reach FDR < 0.25 in BOTH datasets:
+     KEGG_SYSTEMIC_LUPUS_ERYTHEMATOSUS                  GSE311770 -2.02  GSE256271 -1.65  same
+
+   the sets script 06 highlighted, as they score here:
+     REACTOME_KERATINIZATION                            GSE311770 NES +0.92 (FDR 0.848)  GSE256271 NES +1.85 (FDR 0.105)
+     REACTOME_FORMATION_OF_THE_CORNIFIED_ENVELOPE       GSE311770 NES +0.92 (FDR 0.848)  GSE256271 NES +1.85 (FDR 0.105)
+     PID_A6B1_A6B4_INTEGRIN_PATHWAY                     GSE311770 NES +1.49 (FDR 0.304)  GSE256271 NES -1.23 (FDR 0.728)
+     PID_INTEGRIN1_PATHWAY                              GSE311770 NES +1.41 (FDR 0.341)  GSE256271 NES -1.00 (FDR 0.903)
+     WP_INTEGRIN_MEDIATED_CELL_ADHESION                 GSE311770 NES -1.31 (FDR 0.354)  GSE256271 NES -1.31 (FDR 0.968)
+     BIOCARTA_INTEGRIN_PATHWAY                          GSE311770 NES -1.34 (FDR 0.435)  GSE256271 NES -1.84 (FDR 0.022)
+     REACTOME_NON_INTEGRIN_MEMBRANE_ECM_INTERACTIONS    GSE311770 NES +1.26 (FDR 0.459)  GSE256271 NES +1.21 (FDR 1.000)
+     PID_AVB3_INTEGRIN_PATHWAY                          GSE311770 NES +1.18 (FDR 0.582)  GSE256271 NES +0.89 (FDR 1.000)
+     REACTOME_INTEGRIN_CELL_SURFACE_INTERACTIONS        GSE311770 NES +1.16 (FDR 0.601)  GSE256271 NES +1.03 (FDR 1.000)
+     PID_INTEGRIN3_PATHWAY                              GSE311770 NES +1.04 (FDR 0.661)  GSE256271 NES -0.97 (FDR 0.933)
+     REACTOME_COLLAGEN_CHAIN_TRIMERIZATION              GSE311770 NES +1.43 (FDR 0.314)  GSE256271 NES +1.96 (FDR 0.115)

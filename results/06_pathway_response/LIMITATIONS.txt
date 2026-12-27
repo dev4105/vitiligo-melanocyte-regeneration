@@ -2,7 +2,7 @@ Selection. 23 of the 27 candidates were significant because they are detected in
 
 Detection band. The candidates come almost entirely from genes seen in exactly 4 of 8 samples, a narrow expression band. The detection-matched background in section 3a is the honest comparison; the naive ORA in section 2 is reported only so the two can be compared.
 
-Label swaps. With 4 pairs there are 8 label configurations, so the finest achievable exact p-value is 1/8 = 0.125. Section 3b shows what a meaningless gene list achieves on the same machinery.
+Label swaps. With 4 pairs there are 8 distinct label configurations, so the finest achievable rank is 1 in 8 (0.125). Section 3b shows what a meaningless gene list achieves on the same machinery.
 
 Multiple testing across libraries. BH is applied within each library, not across all of them together; a set significant in one library is often the same biology as one in another, so these are not independent tests.
 
