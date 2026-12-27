@@ -4,3 +4,7 @@ numpy>=1.24
 pandas>=2.0
 scipy>=1.10
 gseapy>=1.1
+# statsmodels supplies the LOWESS fit used by the mean-variance trend in
+# common.fit_fdist (the limma-style moderated t). Script 06 fails at step 4
+# without it, so it is a hard dependency, not an optional one.
+statsmodels>=0.14

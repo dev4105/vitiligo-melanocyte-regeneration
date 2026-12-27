@@ -168,7 +168,18 @@ def ora(M, names, lib_of, sizes, universe, gene_list, label):
     K = int(hit.sum())
     if K == 0:
         return pd.DataFrame(), 0
-    overlap = M[:, hit].sum(axis=1)
+    # dtype= is load-bearing, not decoration. M is uint8, so a plain .sum()
+    # returns uint64, and `overlap - 1` on a zero-overlap set underflows from 0
+    # to 1.8e19 instead of giving -1. hypergeom.sf then returns 0 where it
+    # should return 1, so every set the list does not touch arrives at the BH
+    # step looking maximally significant. While zero-overlap sets were dropped
+    # before correction this stayed invisible; once they are kept (as they must
+    # be, to match the null) their 10,447 spurious zeros take the lowest ranks
+    # and push each real hit to rank ~10,448 of 11,174, where the BH factor
+    # n/rank is 1.07 - i.e. no correction at all. The random null at
+    # random_set_null() already passes dtype=np.int32 and was never affected,
+    # so the two sides were never comparable.
+    overlap = M[:, hit].sum(axis=1, dtype=np.int32)
     N = len(universe)
     # P(X >= overlap) with the set size measured inside the universe
     p = hypergeom.sf(overlap - 1, N, sizes, K)
@@ -177,10 +188,22 @@ def ora(M, names, lib_of, sizes, universe, gene_list, label):
         "set_size_in_universe": sizes, "genes_in_list": overlap,
         "expected": sizes * K / N, "p_hypergeom": p,
     })
-    t = t[t["genes_in_list"] > 0].copy()
-    t["fold_enrichment"] = t["genes_in_list"] / t["expected"].replace(0, np.nan)
+    # BH over the FULL set universe, before any filtering.
+    #
+    # Dropping zero-overlap sets first and correcting only the remainder makes
+    # the real list face far fewer tests than the random lists of the null
+    # below, which are corrected over every set. In this data that was 338 to
+    # 2,694 tests against 11,834 - up to 35x more lenient for the real list -
+    # and it manufactured the competitive result on its own. Both sides must be
+    # corrected over the same universe; zero-overlap sets carry p = 1 and can
+    # never be significant, so including them changes only the denominator, and
+    # it changes it identically for both.
     t["padj_BH"] = C.bh(t["p_hypergeom"].values)
+    t["fold_enrichment"] = t["genes_in_list"] / t["expected"].replace(0, np.nan)
+    n_tested = len(t)
+    t = t[t["genes_in_list"] > 0].copy()          # display filter only
     t = t.sort_values("p_hypergeom")
+    t.attrs["n_tested"] = n_tested
     # Listing member genes means one 15,612-element AND per set, so it is done
     # only for the sets anyone will read.
     uni = np.array(universe)

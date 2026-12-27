@@ -127,6 +127,23 @@ BioCarta and PID. Three design choices matter:
   co-expressed genes from one tissue shares annotation, so without this null an enrichment table
   cannot be read as evidence that a signature picks out a process.
 - Enrichment is split by melanocyte membership, as in step 5.
+### Step 8 — Per-patient marker panels
+
+`scripts/08_marker_panels.py`
+
+Scores twelve marker panels as a mean z-score per sample and asks whether **each patient's own
+lesion** shows the shift, rather than whether the pooled mean does. Several panels that look
+significant on the pooled mean do not survive this. Reports `n_up`, `n_down`,
+`n_consistent_with_mean` and an explicit `direction` for every panel, paired within patient and
+unpaired against the healthy controls.
+
+> This analysis previously existed only as an ad-hoc step outside the repository, and its table
+> carried a single `n_down` column. Beside a positive mean change that reads as the opposite of the
+> truth: `n_down = 7/24` on a panel that *rose* means 17 of 24 patients went **up**. That mislabel
+> reached the summary tables and understated the proliferation result threefold. Scripting the step
+> with explicit direction columns is the fix.
+
+
 
 ---
 
@@ -156,8 +173,8 @@ Marker panels scored per patient in the lesional cohort, lesional vs own non-les
 | Melanocyte | −1.29 | 23/24 down | 3.0 × 10⁻⁹ |
 | **Immune / interferon** | **−0.67** | **22/24 down** | **2.4 × 10⁻⁵** |
 | Phosphodiesterase | −0.43 | 15/24 down | 0.0016 |
-| Proliferation | +0.54 | 7/24 up | 0.0051 |
-| Notch | +0.19 | 7/24 up | 0.047 |
+| Proliferation | +0.54 | 17/24 up | 0.0051 |
+| Notch | +0.19 | 17/24 up | 0.047 |
 | Bulge stem cell | −0.07 | 12/24 | 0.58 |
 | Senescence | −0.06 | 12/24 | 0.63 |
 | WNT | 0.00 | 11/24 | 0.999 |
@@ -186,10 +203,17 @@ The melanocyte-free lesional signature separates responding from non-responding 
 four pairs the smallest attainable value is 0.125. The random-set and sign-flip tests answer
 different questions and neither substitutes for the other.
 
-Over-representation identifies the melanocyte-free signature as a **T-cell and NK programme** —
-allograft rejection, NK cell interactions, CXCR chemokine receptor binding, adaptive immune
-response, T-cell activation — all reduced. Random lists of the same size give a median of **zero**
-significant sets.
+Over-representation identifies the melanocyte-free signature as a **T-cell programme** — T-cell
+receptor complex, adaptive immune response, γδ T-cell activation, lymphocyte immunoregulatory
+interactions — all reduced (27 sets at BH < 0.05). Random lists of the same size give a median of
+**zero** significant sets.
+
+> **Correction.** Earlier versions of this file reported several times as many enriched sets, and
+> an enrichment for tissue regeneration among the up-regulated genes. Both came from two faults in
+> our own code — BH applied asymmetrically between the real list and the random null, and an
+> unsigned-integer underflow that gave every zero-overlap set a p-value of 0 instead of 1. The
+> T-cell direction survives the fix; the counts are ~10× smaller and the regeneration enrichment is
+> withdrawn. See the correction note in [docs/RESULTS.md](docs/RESULTS.md#step-7--pathway-annotation-gse311770).
 
 ### Interpretation: two readings the data cannot separate
 
@@ -240,11 +264,15 @@ python 02_build_sample_sheet.py \
     --counts ../data/GSE311770_rsem_gene_counts.tsv.gz \
     --out ../data/GSE311770_sample_sheet.csv
 
-# Step 3 — differential expression, three models
+# Step 3 — differential expression, three models.
+# The 4th argument is the Ensembl->symbol map. Step 3 writes each table twice:
+# by Ensembl ID, and as a symbol-keyed *_symbols.csv.gz copy that steps 5 and 7
+# read. Omit it and those two steps have no input.
 Rscript 03_differential_expression.R \
     ../data/GSE311770_rsem_gene_counts.tsv.gz \
     ../data/GSE311770_sample_sheet.csv \
-    ../results/03_differential_expression
+    ../results/03_differential_expression \
+    ../data/annotation/ensembl_to_symbol.csv.gz
 
 # Step 4 — filter sensitivity grid
 Rscript 04_filter_sensitivity.R \
@@ -268,6 +296,13 @@ python 07_pathway_annotation_disease.py \
     --gmt-dir ../data/genesets \
     --compare ../results/06_pathway_response/GSEA_ranked_list.csv \
     --n-draws 2000 --out ../results/07_pathway_disease
+
+# Step 8 — per-patient marker panels, paired and vs control
+python 08_marker_panels.py \
+    --counts ../data/GSE311770_rsem_gene_counts.tsv.gz \
+    --sample-sheet ../data/GSE311770_sample_sheet.csv \
+    --annotation ../data/annotation/ensembl_to_symbol.csv.gz \
+    --out ../results/08_marker_panels
 ```
 
 Every script takes `--help`. Step 7 needs roughly 2 GB of memory and about 5 minutes; the others
@@ -298,9 +333,11 @@ included in its over-representation analysis.
 │   ├── 04_filter_sensitivity.R
 │   ├── 05_signature_transfer.py
 │   ├── 06_pathway_annotation_response.py
-│   └── 07_pathway_annotation_disease.py
+│   ├── 07_pathway_annotation_disease.py
+│   └── 08_marker_panels.py                  # per-patient panel scoring
 ├── results/
 │   ├── 01_candidate_audit/
+│   ├── 08_marker_panels/                    # panels_paired.csv, panels_vs_control.csv
 │   ├── 03_differential_expression/          # 6 contrasts × 3 models
 │   ├── 04_filter_sensitivity/
 │   ├── 05_signature_transfer/

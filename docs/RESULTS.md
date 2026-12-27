@@ -111,9 +111,9 @@ patients with both tissues:
 | Melanocyte | 11 | −1.287 | 23/24 | −9.29 | 3.0e-09 | 3.3e-08 |
 | **Immune / interferon** | 20 | **−0.667** | **22/24** | −5.28 | 2.4e-05 | 1.3e-04 |
 | Phosphodiesterase | 7 | −0.427 | 15/24 | −3.58 | 0.0016 | 0.006 |
-| Proliferation | 12 | +0.536 | 7/24 up | +3.10 | 0.0051 | 0.014 |
-| Adhesion / BM | 12 | +0.218 | 6/24 up | +2.78 | 0.0106 | 0.023 |
-| Notch | 10 | +0.193 | 7/24 up | +2.10 | 0.047 | 0.086 |
+| Proliferation | 12 | +0.536 | 17/24 up | +3.10 | 0.0051 | 0.015 |
+| Adhesion / BM | 12 | +0.218 | 18/24 up | +2.78 | 0.0106 | 0.021 |
+| Notch | 10 | +0.193 | 17/24 up | +2.10 | 0.047 | 0.080 |
 | KC differentiation | 10 | +0.146 | 11/24 | +1.20 | 0.243 | 0.382 |
 | HF structure | 18 | −0.093 | 11/24 | −1.10 | 0.281 | 0.386 |
 | Bulge stem cell | 10 | −0.068 | 12/24 | −0.56 | 0.582 | 0.691 |
@@ -240,32 +240,54 @@ T-cell/NK/chemokine genes identified in step 7, not by generic inflammation sets
 
 | Stratum | Genes | Sets at BH < 0.05 | Random median | Random 95th | Empirical p |
 |---|---:|---:|---:|---:|---:|
-| down in lesional [whole] | 107 | 190 | 0 | 0 | 0.0000 |
-| down in lesional [melanocyte-only] | 20 | 69 | 0 | 0 | 0.0000 |
-| down in lesional [melanocyte-free] | 87 | 186 | 0 | 0 | 0.0000 |
-| up in lesional [whole] | 20 | 9 | 0 | 0 | 0.0000 |
-| up in lesional [melanocyte-free] | 20 | 9 | 0 | 0 | 0.0005 |
-| both directions [whole] | 127 | 159 | 0 | 0 | 0.0000 |
-| both directions [melanocyte-only] | 20 | 69 | 0 | 0 | 0.0000 |
-| both directions [melanocyte-free] | 107 | 116 | 0 | 0 | 0.0000 |
+| down in lesional [whole] | 39 | 53 | 0 | 0 | 0.000 |
+| down in lesional [melanocyte-only] | 13 | 20 | 0 | 0 | 0.000 |
+| down in lesional [melanocyte-free] | 26 | 27 | 0 | 0 | 0.000 |
+| up in lesional [whole] | 8 | **0** | 0 | 0 | 1.000 |
+| up in lesional [melanocyte-free] | 8 | **0** | 0 | 0 | 1.000 |
+| both directions [whole] | 47 | 20 | 0 | 0 | 0.000 |
+| both directions [melanocyte-only] | 13 | 20 | 0 | 0 | 0.000 |
+| both directions [melanocyte-free] | 34 | 6 | 0 | 0 | 0.001 |
 
-Arbitrary gene lists of the same size give a median of **zero** significant sets. This is the
-opposite of the GSE256271 result, where the real list underperformed random lists; the difference
-is sample size and dropout, not biology.
+Arbitrary gene lists of the same size give a median of **zero** significant sets, so the
+down-regulated strata are enriched beyond what list size alone explains. The **up**-regulated
+strata are not: nothing survives correction, empirical p = 1.
+
+> **Correction (supersedes earlier versions of this table).** The counts above are roughly an
+> order of magnitude lower than those first reported here, and the "up in lesional" row has gone
+> from 9 significant sets to none. Two faults, both ours, inflated the originals:
+>
+> 1. **Asymmetric multiple testing.** `ora()` dropped sets with zero overlap *before* applying BH,
+>    so the real list was corrected over 338–2,694 tests while every random draw was corrected over
+>    all 11,174 — up to 35× more lenient for the real list.
+> 2. **Unsigned-integer underflow.** The gene-set membership matrix is `uint8` for speed. The
+>    random null summed it with an explicit `dtype=np.int32`; the real list did not, so
+>    `overlap - 1` underflowed from `0` to 1.8e19 on every zero-overlap set and
+>    `hypergeom.sf` returned **0** where it should return **1**. Those ~10,400 spurious zeros took
+>    the lowest BH ranks and pushed each genuine hit to rank ≈10,448 of 11,174, where the BH factor
+>    *n*/rank is 1.07 — that is, no correction at all.
+>
+> Fault 2 was masked by fault 1: while zero-overlap sets were discarded before correction, their
+> bogus p-values never reached the BH step. Fixing only the first made the second visible and the
+> leniency worse, which is how it was caught. Both are fixed in
+> `scripts/07_pathway_annotation_disease.py`; the direction of the conclusion is unchanged for the
+> down-regulated strata, but every count is smaller and the "up in lesional / tissue regeneration"
+> enrichment was an artifact and is withdrawn.
 
 ### Melanocyte-free over-representation
 
 | Gene set | Overlap | Fold | BH | Genes |
 |---|---:|---:|---:|---|
-| HALLMARK_ALLOGRAFT_REJECTION | 9/150 | 8.8 | 2.0e-03 | CD247, CD28, CD3G, CD96, CXCL13, CXCL9, GZMB, KLRD1, MMP9 |
-| GOCC_HEMOGLOBIN_COMPLEX | 3/5 | 87.5 | 2.0e-03 | HBA1, HBA2, HBM |
-| BIOCARTA_TCAPOPTOSIS | 3/5 | 87.5 | 2.0e-03 | CD247, CD28, CD3G |
-| WP_NK_CELL_INTERACTIONS | 4/16 | 36.5 | 2.0e-03 | CD226, CD96, GZMB, TIGIT |
-| GOMF_OXYGEN_CARRIER_ACTIVITY | 3/6 | 73.0 | 2.8e-03 | HBA1, HBA2, HBM |
-| GOMF_CXCR_CHEMOKINE_RECEPTOR_BINDING | 3/7 | 62.5 | 3.1e-03 | CXCL9, CXCL11, CXCL13 |
-| GOBP_GRANULOCYTE_CHEMOTAXIS | 6/78 | 11.2 | 3.5e-03 | CSF3R, CXCL11, CXCL13, CXCL9, MDK, S100A7 |
-| GOBP_ADAPTIVE_IMMUNE_RESPONSE | 11/335 | 4.8 | 3.8e-03 | — |
-| GOBP_T_CELL_ACTIVATION | 12/423 | 4.1 | 5.5e-03 | — |
+| GOCC_T_CELL_RECEPTOR_COMPLEX | 3/6 | 244.2 | 1.7e-03 | CD247, CD3G, SKAP1 |
+| GOBP_ADAPTIVE_IMMUNE_RESPONSE | 7/242 | 14.1 | 2.3e-03 | CD226, CD247, CD3G, CLEC10A, IL4I1, LEF1, SKAP1 |
+| GOMF_ORGANIC_ACID_BINDING | 5/107 | 22.8 | 6.6e-03 | COL11A1, HBA1, HBA2, PTGDS, RYR2 |
+| REACTOME_IMMUNOREGULATORY_INTERACTIONS_BETWEEN_A_LYMPHOID_AND_A_NON_LYMPHOID_CELL | 4/51 | 38.3 | 6.6e-03 | CD226, CD247, CD3G, CD96 |
+| GOBP_GAMMA_DELTA_T_CELL_ACTIVATION | 3/15 | 97.7 | 6.6e-03 | CD247, CD3G, LEF1 |
+| GOBP_MONOATOMIC_ION_TRANSMEMBRANE_TRANSPORT | 8/483 | 8.1 | 6.6e-03 | CCL21, FXYD6, KCNAB2, MMP9, NDUFS7, RYR2, SLC15A3, SLC26A7 |
+| WP_NETWORK_MAP_OF_SARS_COV_2_SIGNALING_PATHWAY | 5/128 | 19.1 | 8.5e-03 | CCL21, CD226, CD247, CD3G, SKAP1 |
+| GOBP_MONOATOMIC_CATION_TRANSMEMBRANE_TRANSPORT | 7/405 | 8.4 | 1.7e-02 | CCL21, FXYD6, KCNAB2, MMP9, NDUFS7, RYR2, SLC15A3 |
+| GOBP_ONE_CARBON_COMPOUND_TRANSPORT | 3/28 | 52.3 | 3.0e-02 | HBA1, HBA2, SLC26A7 |
+| GOBP_T_CELL_RECEPTOR_SIGNALING_PATHWAY | 4/94 | 20.8 | 3.2e-02 | CD226, CD247, CD3G, SKAP1 |
 
 Up in lesional (20 genes, 9 sets): Notch regulation (DLK2, DLX1, POSTN), primary alcohol catabolism
 (AKR1B10, SULT1E1), glycosaminoglycan binding (HMMR, LGR6, POSTN).

@@ -1,0 +1,82 @@
+=== Signature ===
+   12,699 genes tested and annotatable (the ORA background)
+   1,293 at FDR < 0.05
+   47 also |log2FC| >= 1.0: 39 down, 8 up in lesional skin
+   of those, 13 are melanocyte / pigmentation genes (28%)
+
+   marker panels in the full ranked list:
+     melanocyte identity       7 measured,  6 pass, median log2FC -3.35, 0 up / 7 down
+     IFN-gamma / cytotoxic     6 measured,  0 pass, median log2FC -0.45, 0 up / 6 down
+     cornified envelope       12 measured,  0 pass, median log2FC +0.05, 8 up / 4 down
+     epidermal stem / WNT      7 measured,  2 pass, median log2FC +0.13, 5 up / 2 down
+
+=== Gene set libraries ===
+   BioCarta            292 sets
+   GO_BP            10,461 sets
+   Hallmark             50 sets
+   KEGG                186 sets
+   PID                 196 sets
+   Reactome          1,692 sets
+   SenMayo               1 sets
+   WikiPathways        791 sets
+   11,174 sets with 5-500 members among the tested genes
+
+=== 1. Per-gene annotation ===
+   47 genes annotated, 2,911 gene x set memberships
+   4 of the signature genes belong to NO set of 5-500 members: WDR63, C19ORF28, SOX21-AS1, ANKRD20A5P
+
+=== 2. Over-representation, split by melanocyte membership ===
+
+   down in lesional [whole]  (39 genes)
+     53 sets at BH < 0.05; arbitrary 39-gene lists give a median of 0 (95th pct 0), empirical p = 0.000
+     GO_BP        GOBP_MONOATOMIC_ION_TRANSMEMBRANE_TRANSPORT          12/483 fold 8.1 BH 1.27e-04
+     GO_BP        GOBP_MONOATOMIC_CATION_TRANSMEMBRANE_TRANSPORT       11/405 fold 8.8 BH 1.27e-04
+     GO_BP        GOBP_MONOATOMIC_CATION_TRANSPORT                     11/496 fold 7.2 BH 6.68e-04
+
+   down in lesional [melanocyte-only]  (13 genes)
+     20 sets at BH < 0.05; arbitrary 13-gene lists give a median of 0 (95th pct 0), empirical p = 0.000
+     WikiPathways WP_GPR143_IN_MELANOCYTES_AND_RETINAL_PIGMENT_EPITHEL 4/24 fold 162.8 BH 7.29e-05
+     GO_BP        GOBP_PIGMENTATION                                    5/83 fold 58.8 BH 7.29e-05
+     GO_BP        GOBP_DEVELOPMENTAL_PIGMENTATION                      4/35 fold 111.6 BH 1.26e-04
+
+   down in lesional [melanocyte-free]  (26 genes)
+     27 sets at BH < 0.05; arbitrary 26-gene lists give a median of 0 (95th pct 0), empirical p = 0.000
+     GO_BP        GOCC_T_CELL_RECEPTOR_COMPLEX                         3/6 fold 244.2 BH 1.70e-03
+     GO_BP        GOBP_ADAPTIVE_IMMUNE_RESPONSE                        7/242 fold 14.1 BH 2.26e-03
+     GO_BP        GOMF_ORGANIC_ACID_BINDING                            5/107 fold 22.8 BH 6.57e-03
+
+   up in lesional [whole]  (8 genes)
+     0 sets at BH < 0.05; arbitrary 8-gene lists give a median of 0 (95th pct 0), empirical p = 1.000
+     GO_BP        GOBP_TISSUE_REGENERATION                             2/40 fold 79.4 BH 1.00e+00
+     GO_BP        GOMF_HEPARIN_BINDING                                 2/83 fold 38.2 BH 1.00e+00
+     GO_BP        GOBP_REGENERATION                                    2/117 fold 27.1 BH 1.00e+00
+
+   up in lesional [melanocyte-free]  (8 genes)
+     0 sets at BH < 0.05; arbitrary 8-gene lists give a median of 0 (95th pct 0), empirical p = 1.000
+     GO_BP        GOBP_TISSUE_REGENERATION                             2/40 fold 79.4 BH 1.00e+00
+     GO_BP        GOMF_HEPARIN_BINDING                                 2/83 fold 38.2 BH 1.00e+00
+     GO_BP        GOBP_REGENERATION                                    2/117 fold 27.1 BH 1.00e+00
+
+   both directions [whole]  (47 genes)
+     20 sets at BH < 0.05; arbitrary 47-gene lists give a median of 0 (95th pct 0), empirical p = 0.000
+     GO_BP        GOBP_MONOATOMIC_ION_TRANSMEMBRANE_TRANSPORT          12/483 fold 6.7 BH 1.05e-03
+     GO_BP        GOBP_MONOATOMIC_CATION_TRANSMEMBRANE_TRANSPORT       11/405 fold 7.3 BH 1.05e-03
+     GO_BP        GOCC_T_CELL_RECEPTOR_COMPLEX                         3/6 fold 135.1 BH 3.51e-03
+
+   both directions [melanocyte-only]  (13 genes)
+     20 sets at BH < 0.05; arbitrary 13-gene lists give a median of 0 (95th pct 0), empirical p = 0.000
+     WikiPathways WP_GPR143_IN_MELANOCYTES_AND_RETINAL_PIGMENT_EPITHEL 4/24 fold 162.8 BH 7.29e-05
+     GO_BP        GOBP_PIGMENTATION                                    5/83 fold 58.8 BH 7.29e-05
+     GO_BP        GOBP_DEVELOPMENTAL_PIGMENTATION                      4/35 fold 111.6 BH 1.26e-04
+
+   both directions [melanocyte-free]  (34 genes)
+     6 sets at BH < 0.05; arbitrary 34-gene lists give a median of 0 (95th pct 0), empirical p = 0.001
+     GO_BP        GOCC_T_CELL_RECEPTOR_COMPLEX                         3/6 fold 186.8 BH 3.90e-03
+     GO_BP        GOBP_ADAPTIVE_IMMUNE_RESPONSE                        7/242 fold 10.8 BH 1.62e-02
+     GO_BP        GOBP_GAMMA_DELTA_T_CELL_ACTIVATION                   3/15 fold 74.7 BH 2.19e-02
+
+=== 4. Preranked GSEA over the whole ranked list ===
+   gseapy not installed - GSEA skipped
+
+=== 5. Cross-dataset convergence with GSE256271 (script 06) ===
+   no comparison table given, or no GSEA run - convergence test skipped

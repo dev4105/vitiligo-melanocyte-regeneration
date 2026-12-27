@@ -60,7 +60,44 @@ args <- commandArgs(trailingOnly = TRUE)
 counts_file <- args[1]
 sheet_file  <- args[2]
 outdir      <- if (length(args) >= 3) args[3] else "results/03_differential_expression"
+annot_file  <- if (length(args) >= 4) args[4] else "../data/annotation/ensembl_to_symbol.csv.gz"
 dir.create(outdir, showWarnings = FALSE, recursive = TRUE)
+
+# Ensembl -> symbol map, for the display copies written beside each table.
+# All statistics stay on Ensembl IDs; symbols are labels only. Scripts 05 and 07
+# read the *_symbols.csv.gz copies, so without this step the pipeline stops here.
+ens2sym <- NULL
+if (file.exists(annot_file)) {
+  m <- read.csv(gzfile(annot_file), stringsAsFactors = FALSE)
+  ens2sym <- setNames(m$gene_symbol, m$ensembl_id)
+  cat(sprintf("   annotation: %d Ensembl -> symbol pairs\n", length(ens2sym)))
+} else {
+  cat(sprintf("   WARNING: no annotation at %s; symbol copies will be skipped\n",
+              annot_file))
+}
+
+# Write an edgeR table twice: by Ensembl ID, and a symbol-keyed copy in the
+# column layout scripts 05 and 07 expect (log2FC, pvalue, padj_BH). Where several
+# Ensembl IDs carry one symbol the most significant row is kept, so no gene is
+# silently merged.
+write_de <- function(tt, stem) {
+  write.csv(tt, file.path(outdir, paste0(stem, ".csv")), row.names = FALSE)
+  if (is.null(ens2sym)) return(invisible(NULL))
+  g   <- sub("\\..*$", "", tt$gene)
+  sym <- unname(ens2sym[g])
+  ok  <- !is.na(sym) & nzchar(sym)
+  s   <- tt[ok, ]
+  s$symbol <- sym[ok]
+  s <- s[order(s$PValue), ]
+  s <- s[!duplicated(s$symbol), ]
+  out <- data.frame(row.names = s$symbol,
+                    log2FC = s$logFC, pvalue = s$PValue, padj_BH = s$FDR,
+                    mean_log2cpm = s$logCPM, ensembl = s$gene)
+  gz <- gzfile(file.path(outdir, paste0(stem, "_symbols.csv.gz")), "w")
+  write.csv(out, gz)
+  close(gz)
+  invisible(NULL)
+}
 
 FDR_CUT <- 0.05
 LFC_CUT <- 1
@@ -96,7 +133,12 @@ cat("\n=== Model A: unpaired, ~0 + tissue (all 105 samples) ===\n")
 y <- DGEList(counts = round(as.matrix(cnt)), group = ss$tissue)
 design <- model.matrix(~ 0 + tissue, data = ss)
 colnames(design) <- levels(ss$tissue)
-keep <- filterByExpr(y, design = design)
+# filterByExpr takes group=, not design=. On a blocked design the design= form
+# infers a tiny minimum group size from the patient coefficients and under-filters
+# badly: on the paired lesional-vs-non-lesional contrast it kept 17,744 genes
+# where group= keeps 13,918, and that alone tripled the DEG count. Script 04 uses
+# group=, so the design= form here also made the two scripts disagree.
+keep <- filterByExpr(y, group = ss$tissue)
 cat(sprintf("   filterByExpr keeps %d of %d genes\n", sum(keep), length(keep)))
 y <- y[keep, , keep.lib.sizes = FALSE]
 y <- normLibSizes(y, method = "TMM")
@@ -111,8 +153,7 @@ run_contrast <- function(fit, cmat, name, model, genes_universe) {
   tt$gene <- rownames(tt)
   sig <- sum(tt$FDR < FDR_CUT & abs(tt$logFC) >= LFC_CUT)
   up  <- sum(tt$FDR < FDR_CUT & tt$logFC >= LFC_CUT)
-  write.csv(tt, file.path(outdir, sprintf("DE_%s_%s.csv", name, model)),
-            row.names = FALSE)
+  write_de(tt, sprintf("DE_%s_%s", name, model))
   data.frame(contrast = name, model = model, genes_tested = genes_universe,
              DEG = sig, up = up, down = sig - up)
 }
@@ -151,7 +192,7 @@ for (p in list(c("lesional", "non_lesional"),
   cat(sprintf("   %-34s %d patients with both tissues\n", nm, length(both)))
   ysub <- DGEList(counts = round(as.matrix(cnt[, sub$sample])), group = sub$tissue)
   dsub <- model.matrix(~ patient + tissue, data = sub)
-  ksub <- filterByExpr(ysub, design = dsub)
+  ksub <- filterByExpr(ysub, group = sub$tissue)   # group=, see note above
   ysub <- ysub[ksub, , keep.lib.sizes = FALSE]
   ysub <- normLibSizes(ysub, method = "TMM")
   ysub <- estimateDisp(ysub, dsub)
@@ -162,8 +203,7 @@ for (p in list(c("lesional", "non_lesional"),
   tt$gene <- rownames(tt)
   sig <- sum(tt$FDR < FDR_CUT & abs(tt$logFC) >= LFC_CUT)
   up  <- sum(tt$FDR < FDR_CUT & tt$logFC >= LFC_CUT)
-  write.csv(tt, file.path(outdir, sprintf("DE_%s_paired.csv", nm)),
-            row.names = FALSE)
+  write_de(tt, sprintf("DE_%s_paired", nm))
   res[[length(res) + 1]] <- data.frame(contrast = nm, model = "paired",
                                        genes_tested = sum(ksub), DEG = sig,
                                        up = up, down = sig - up)
@@ -173,7 +213,7 @@ for (p in list(c("lesional", "non_lesional"),
 cat("\n=== Model C: unpaired + plate (sensitivity to the recovered batch) ===\n")
 design_p <- model.matrix(~ 0 + tissue + plate, data = ss)
 colnames(design_p) <- c(levels(ss$tissue), "plate_2")
-keep_p <- filterByExpr(DGEList(round(as.matrix(cnt))), design = design_p)
+keep_p <- filterByExpr(DGEList(round(as.matrix(cnt))), group = ss$tissue)
 yp <- DGEList(counts = round(as.matrix(cnt))[keep_p, ], group = ss$tissue)
 yp <- normLibSizes(yp, method = "TMM")
 yp <- estimateDisp(yp, design_p)
@@ -189,8 +229,7 @@ for (p in pairs) {
   tt$gene <- rownames(tt)
   sig <- sum(tt$FDR < FDR_CUT & abs(tt$logFC) >= LFC_CUT)
   up  <- sum(tt$FDR < FDR_CUT & tt$logFC >= LFC_CUT)
-  write.csv(tt, file.path(outdir, sprintf("DE_%s_plate_adjusted.csv", nm)),
-            row.names = FALSE)
+  write_de(tt, sprintf("DE_%s_plate_adjusted", nm))
   res[[length(res) + 1]] <- data.frame(contrast = nm, model = "plate_adjusted",
                                        genes_tested = sum(keep_p), DEG = sig,
                                        up = up, down = sig - up)

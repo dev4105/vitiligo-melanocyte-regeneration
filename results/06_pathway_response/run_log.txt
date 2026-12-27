@@ -99,43 +99,7 @@ swap P2,3,4       16           22             0        GOBP_REGULATION_OF_MALE_G
 
 === 4. Preranked GSEA on the whole ranked list ===
    ranking 4,618 genes detected in all 8 samples by the paired moderated t (positive = higher in non-responding)
-   BioCarta            14 sets tested,    2 at FDR<0.25,    2 at nominal p<0.05
-   GO_BP            2,708 sets tested,    2 at FDR<0.25,  234 at nominal p<0.05
-   Hallmark            43 sets tested,    0 at FDR<0.25,    4 at nominal p<0.05
-   KEGG                98 sets tested,    3 at FDR<0.25,    9 at nominal p<0.05
-   PID                 87 sets tested,    0 at FDR<0.25,    6 at nominal p<0.05
-   Reactome           507 sets tested,    8 at FDR<0.25,   42 at nominal p<0.05
-   SenMayo              1 sets tested,    0 at FDR<0.25,    0 at nominal p<0.05
-   WikiPathways       240 sets tested,    0 at FDR<0.25,   16 at nominal p<0.05
-   top 15 by nominal p across all libraries:
-     library                                             Term   NES NOM p-val FDR q-val
-       GO_BP             GOCC_PLASMA_MEMBRANE_PROTEIN_COMPLEX -1.70    0.0000     0.585
-       GO_BP                     GOBP_ORGANIC_ANION_TRANSPORT +1.70    0.0000     0.495
-       GO_BP                           GOCC_ENDOCYTIC_VESICLE -1.65    0.0000     0.587
-       GO_BP                        GOCC_SPLICEOSOMAL_COMPLEX -1.68    0.0000     0.617
-    Reactome                          REACTOME_KERATINIZATION +1.85    0.0000     0.105
-       GO_BP GOBP_REGULATION_OF_RESPONSE_TO_EXTERNAL_STIMULUS -1.60    0.0000     0.548
-       GO_BP                             GOBP_MRNA_PROCESSING -1.61    0.0000     0.566
-WikiPathways              WP_NONALCOHOLIC_FATTY_LIVER_DISEASE +1.67    0.0000     0.463
-        KEGG                                 KEGG_SPLICEOSOME -1.71    0.0000     0.328
-    Reactome            REACTOME_COLLAGEN_CHAIN_TRIMERIZATION +1.96    0.0000     0.115
-    Reactome          REACTOME_RESPIRATORY_ELECTRON_TRANSPORT +1.70    0.0000     0.205
-    Reactome     REACTOME_FORMATION_OF_THE_CORNIFIED_ENVELOPE +1.85    0.0000     0.105
-       GO_BP               GOBP_REGULATION_OF_MRNA_PROCESSING -1.63    0.0000     0.566
-       GO_BP                  GOMF_ELECTRON_TRANSFER_ACTIVITY +1.80    0.0000     0.451
-       GO_BP             GOBP_METANEPHRIC_NEPHRON_DEVELOPMENT -1.99    0.0000     0.411
-
-=== 5. GSEA calibration across the 8 label configurations ===
-     config  sets_nominal_p<0.05  sets_FDR<0.25
-   OBSERVED                   12              3
-    swap P4                   10              5
-    swap P3                    8              3
-  swap P3,4                    3              1
-    swap P2                   12              7
-  swap P2,4                    9              4
-  swap P2,3                   12              3
-swap P2,3,4                    5              1
-   the true labels rank 3 of 8 (Hallmark + KEGG, 500 permutations)
+   gseapy not installed (pip install gseapy); GSEA skipped
 
 === LIMITATIONS ===
   1. Selection. 23 of the 27 candidates were significant because they are detected in all 4 samples of one group and none of the other. Any pathway enrichment of this list is an enrichment of a detection pattern first and a biological group second.
