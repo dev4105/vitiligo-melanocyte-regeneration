@@ -1,27 +1,21 @@
 """
 08_marker_panels.py - per-patient marker panel scoring in GSE311770.
 
-Why this is a separate step
----------------------------
-A panel mean can be carried by one or two extreme genes. The stricter question
-is whether EACH patient's own lesion shows the shift, and several panels that
-look significant on the pooled mean fail it. This script asks that question for
-every panel and reports both directions explicitly.
-
-On direction columns
---------------------
-An earlier version of this table carried a single `n_down` column. Read beside
-a positive mean change that is actively misleading: `n_down = 7/24` on a panel
-that rose means 17 of 24 patients went UP, not 7. That mislabel propagated into
-the summary tables and understated the proliferation result threefold. This
-version writes `n_up`, `n_down` and `n_consistent_with_mean`, so the direction
-cannot be misread.
+Why per patient
+---------------
+A panel mean can be carried by one or two extreme genes or patients. The stricter
+question is whether EACH patient's own lesion shows the shift. The result table
+gives both counts, n_up and n_down, and the direction of the mean, so that a count
+is never read against the wrong sign.
 
 Comparisons made
 ----------------
   paired, within patient   lesional vs non-lesional, perilesional vs non-lesional,
                            lesional vs perilesional
   unpaired, vs control     each patient tissue against the healthy controls
+
+Outputs: panels_paired.csv, panels_vs_control.csv, panel_scores_per_sample.csv,
+plotted by plots/plot_08_marker_panels.py
 
 Usage
 -----
@@ -43,31 +37,7 @@ import scipy.stats as st
 
 import common as C
 
-PANELS = {
-    "melanocyte": ["TYR", "TYRP1", "DCT", "PMEL", "MLANA", "MITF", "KIT", "SOX10",
-                   "OCA2", "TRPM1", "SLC24A5"],
-    "immune / IFN": ["CXCL9", "CXCL10", "CXCL11", "CXCL13", "STAT1", "IRF1", "GZMB",
-                     "CD8A", "CD3G", "CD247", "CD28", "KLRD1", "TIGIT", "CD226",
-                     "C1QB", "IL32", "GBP4", "GBP5", "WARS", "TNFRSF1B"],
-    "proliferation": ["MKI67", "MYC", "E2F1", "CCNB1", "CDK1", "PCNA", "TOP2A",
-                      "AURKA", "BUB1", "CCNA2", "MCM2", "RRM2"],
-    "bulge stem cell": ["KRT15", "KRT19", "SOX9", "LHX2", "NFATC1", "CD200", "LGR5",
-                        "LGR6", "CD34", "FZD1"],
-    "HF structure": ["KRT25", "KRT27", "KRT28", "KRT31", "KRT32", "KRT33A", "KRT35",
-                     "KRT71", "KRT75", "KRT85", "DSG4", "TCHH", "LGALS7", "SHH",
-                     "GLI1", "WNT10B", "MSX2", "HOXC13"],
-    "adhesion / BM": ["ITGB1", "ITGA6", "ITGA3", "COL4A1", "COL4A2", "LAMA3", "LAMB3",
-                      "LAMC2", "COL17A1", "CD151", "DST", "PLEC"],
-    "Notch": ["NOTCH1", "NOTCH2", "HES1", "HEY1", "JAG1", "DLL1", "DLK2", "DLX1",
-              "MAML1", "RBPJ"],
-    "KC differentiation": ["KRT1", "KRT10", "FLG", "LOR", "IVL", "TGM1", "TGM3",
-                           "HRNR", "SPRR1B", "CASP14"],
-    "senescence": ["CDKN1A", "CDKN2A", "GLB1", "IL6", "IL1B", "SERPINE1", "TP53"],
-    "WNT": ["WNT5A", "AXIN2", "LEF1", "TCF7", "CTNNB1", "DKK1", "DKK3", "SFRP1",
-            "WIF1", "DACT1"],
-    "PDE": ["PDE4B", "PDE4A", "PDE4D", "PDE3B", "PDE1B", "PDE7A", "PDE8A"],
-    "haemoglobin": ["HBA1", "HBA2", "HBM", "HBB", "HBD", "ALAS2", "AHSP", "SLC4A1"],
-}
+PANELS = C.MARKER_PANELS
 
 PAIRED = [("lesional", "non_lesional"), ("perilesional", "non_lesional"),
           ("lesional", "perilesional")]

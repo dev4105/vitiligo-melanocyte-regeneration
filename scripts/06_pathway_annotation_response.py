@@ -44,24 +44,28 @@ on how much of any enrichment is real.
 Inputs
 ------
   --table    GSE256271 supplementary CSV(.gz)
-  --gmt-dir  folder of .gmt files (GO_BP, Reactome, KEGG, WikiPathways,
+  --gmt-dir  folder of .gmt files (GO, Reactome, KEGG, WikiPathways,
              BioCarta, PID, Hallmark, SenMayo)
 
 Outputs (written to --out)
 --------------------------
-  06_gene_annotation_long.csv       every gene x every set it belongs to
-  06_gene_annotation_summary.csv    sets per gene per library, and top terms
-  06_ORA_naive.csv                  Fisher vs all detected genes
-  06_ORA_detection_matched.csv      Fisher vs detection-matched background
-  06_ORA_label_swap_null.csv        enriched-pathway counts for all 8 label sets
-  06_GSEA_ranked_list.csv           preranked GSEA, all libraries
-  06_GSEA_label_swap_null.csv       GSEA calibration across the 8 configurations
-  06_LIMITATIONS.txt                written automatically from the run
+  gene_annotation_long.csv       every gene x every set it belongs to
+  gene_annotation_summary.csv    sets per gene per library, and top terms
+  ORA_naive.csv.gz               Fisher vs all detected genes
+  ORA_detection_matched.csv.gz   the same, with how often a matched random list
+                                 also calls each set
+  ORA_matched_null_counts.csv    how many sets each matched random list calls
+  ORA_label_swap_null.csv        enriched-pathway counts for all 8 label sets
+  GSEA_ranked_list.csv.gz        preranked GSEA, all libraries
+  GSEA_label_swap_null.csv       GSEA calibration across the 8 configurations
+  LIMITATIONS.txt, run_log.txt   written automatically from the run
+  plotted by plots/plot_06_pathway_response.py
 
 Usage
 -----
-  python 06_pathway_annotation_response.py --table GSE256271_....csv.gz \\
-         --out results/06_pathway_response --gmt-dir genesets
+  python 06_pathway_annotation_response.py \\
+      --table ../data/GSE256271_normalized_expression.csv.gz \\
+      --gmt-dir ../data/genesets --out ../results/06_pathway_response
 """
 
 from __future__ import annotations
@@ -198,6 +202,14 @@ def matched_null(M, uni, idx, pool, K, n_draws, alpha, seed=0):
 # --------------------------------------------------------------------------
 def main():
     a = parse_args()
+    if not a.skip_gsea:
+        # Fail before any work is done. Carrying on without gseapy would leave
+        # a results folder that looks complete and has no GSEA in it.
+        try:
+            import gseapy  # noqa: F401
+        except ImportError:
+            raise SystemExit("gseapy is not installed: pip install -r requirements.txt "
+                             "(or pass --skip-gsea to leave GSEA out on purpose)")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     log = []
@@ -262,7 +274,7 @@ def main():
     # ---------------------------------------------------------------- 2. ORA naive
     say("\n=== 2. Over-representation against all detected genes ===")
     res_naive, K = ora(M, names, lib_of, uni, idx, sig, "all detected genes")
-    res_naive.to_csv(out / "ORA_naive.csv", index=False)
+    res_naive.to_csv(out / "ORA_naive.csv.gz", index=False)
     n_sig_naive = int((res_naive["padj_BH_within_library"] < 0.05).sum())
     say(f"   {K} of the {len(sig)} candidates are in the universe and testable")
     say(f"   sets at BH < 0.05 within their library: {n_sig_naive}")
@@ -281,7 +293,11 @@ def main():
     say(f"   drawing {a.n_draws:,} random sets of {K} genes from it")
     nullc, per_set_rate, thr = matched_null(M, uni, idx, pool, K, a.n_draws, 0.01)
     obs_nominal = int((res_naive["pvalue"] < 0.01).sum())
-    emp_p = float(np.mean(nullc >= obs_nominal))
+    emp_p = (1 + int(np.sum(nullc >= obs_nominal))) / (1 + len(nullc))
+    k, freq = np.unique(nullc, return_counts=True)
+    pd.DataFrame({"sets_called": k, "draws": freq, "observed": obs_nominal,
+                  "empirical_p": emp_p}
+                 ).to_csv(out / "ORA_matched_null_counts.csv", index=False)
     say(f"   sets at p < 0.01 - observed {obs_nominal}; "
         f"matched random lists {nullc.min()}-{nullc.max()} (median {np.median(nullc):.0f})")
     say(f"   empirical p for the whole enrichment profile: {emp_p:.3f}")
@@ -289,7 +305,7 @@ def main():
     rate = pd.Series(per_set_rate, index=names)
     res_m["rate_in_matched_random_lists"] = res_m["set"].map(rate)
     res_m = res_m.sort_values("pvalue")
-    res_m.to_csv(out / "ORA_detection_matched.csv", index=False)
+    res_m.to_csv(out / "ORA_detection_matched.csv.gz", index=False)
     say("   top 10 with how often a matched random list also calls them enriched:")
     say(res_m.head(10)[["library", "set", "overlap", "pvalue",
                         "rate_in_matched_random_lists"]].to_string(
@@ -330,71 +346,68 @@ def main():
         rnk = rnk[~rnk.index.duplicated()]
         say(f"   ranking {len(rnk):,} genes detected in all 8 samples by the paired "
             "moderated t (positive = higher in non-responding)")
-        try:
-            import gseapy as gp
-            allr = []
-            for lib, sets in libs.items():
-                u = set(rnk.index)
-                sf = {k: [g for g in v if g in u] for k, v in sets.items()}
-                sf = {k: v for k, v in sf.items() if 15 <= len(v) <= a.max_set}
-                if not sf:
-                    continue
-                pre = gp.prerank(rnk=rnk, gene_sets=sf, permutation_num=a.gsea_perm,
-                                 min_size=15, max_size=a.max_set, seed=42,
-                                 threads=a.threads, outdir=None, no_plot=True,
-                                 verbose=False)
-                r = pre.res2d.copy()
-                for c in ("NES", "NOM p-val", "FDR q-val"):
-                    r[c] = pd.to_numeric(r[c], errors="coerce")
-                r.insert(0, "library", lib)
-                allr.append(r)
-                say(f"   {lib:16s} {len(r):5,} sets tested, "
-                    f"{int((r['FDR q-val'] < 0.25).sum()):4d} at FDR<0.25, "
-                    f"{int((r['NOM p-val'] < 0.05).sum()):4d} at nominal p<0.05")
-            if allr:
-                g = pd.concat(allr, ignore_index=True).sort_values("NOM p-val")
-                g.to_csv(out / "GSEA_ranked_list.csv", index=False)
-                say("   top 15 by nominal p across all libraries:")
-                say(g.head(15)[["library", "Term", "NES", "NOM p-val", "FDR q-val"]]
-                    .to_string(index=False,
-                               formatters={"NES": "{:+.2f}".format,
-                                           "NOM p-val": "{:.4f}".format,
-                                           "FDR q-val": "{:.3f}".format}))
+        import gseapy as gp
+        allr = []
+        for lib, sets in libs.items():
+            u = set(rnk.index)
+            sf = {k: [g for g in v if g in u] for k, v in sets.items()}
+            sf = {k: v for k, v in sf.items() if 15 <= len(v) <= a.max_set}
+            if not sf:
+                continue
+            pre = gp.prerank(rnk=rnk, gene_sets=sf, permutation_num=a.gsea_perm,
+                             min_size=15, max_size=a.max_set, seed=42,
+                             threads=a.threads, outdir=None, no_plot=True,
+                             verbose=False)
+            r = pre.res2d.copy()
+            for c in ("NES", "NOM p-val", "FDR q-val"):
+                r[c] = pd.to_numeric(r[c], errors="coerce")
+            r.insert(0, "library", lib)
+            allr.append(r)
+            say(f"   {lib:16s} {len(r):5,} sets tested, "
+                f"{int((r['FDR q-val'] < 0.25).sum()):4d} at FDR<0.25, "
+                f"{int((r['NOM p-val'] < 0.05).sum()):4d} at nominal p<0.05")
+        if allr:
+            g = pd.concat(allr, ignore_index=True).sort_values("NOM p-val")
+            g.to_csv(out / "GSEA_ranked_list.csv.gz", index=False)
+            say("   top 15 by nominal p across all libraries:")
+            say(g.head(15)[["library", "Term", "NES", "NOM p-val", "FDR q-val"]]
+                .to_string(index=False,
+                           formatters={"NES": "{:+.2f}".format,
+                                       "NOM p-val": "{:.4f}".format,
+                                       "FDR q-val": "{:.3f}".format}))
 
-                say("\n=== 5. GSEA calibration across the 8 label configurations ===")
-                cal_libs = {k: v for k, v in libs.items() if k in ("Hallmark", "KEGG")}
-                rows = []
-                for flip in C.flip_configs(len(R)):
-                    _, tt, _, _ = C.moderated_t(D.values * flip, A, True)
-                    rk = pd.Series(tt, index=L.index).sort_values(ascending=False)
-                    rk = rk[~rk.index.duplicated()]
-                    nm = ("OBSERVED" if (flip > 0).all() else
-                          "swap P" + ",".join(str(i + 1) for i, s in enumerate(flip) if s < 0))
-                    sub = []
-                    for lib, sets in cal_libs.items():
-                        u = set(rk.index)
-                        sf = {k: [g for g in v if g in u] for k, v in sets.items()}
-                        sf = {k: v for k, v in sf.items() if 15 <= len(v) <= a.max_set}
-                        pr = gp.prerank(rnk=rk, gene_sets=sf, permutation_num=500,
-                                        min_size=15, max_size=a.max_set, seed=42,
-                                        threads=a.threads, outdir=None, no_plot=True,
-                                        verbose=False).res2d
-                        pr["NOM p-val"] = pd.to_numeric(pr["NOM p-val"], errors="coerce")
-                        pr["FDR q-val"] = pd.to_numeric(pr["FDR q-val"], errors="coerce")
-                        sub.append(pr)
-                    s = pd.concat(sub)
-                    rows.append({"config": nm,
-                                 "sets_nominal_p<0.05": int((s["NOM p-val"] < 0.05).sum()),
-                                 "sets_FDR<0.25": int((s["FDR q-val"] < 0.25).sum())})
-                cal = pd.DataFrame(rows)
-                cal.to_csv(out / "GSEA_label_swap_null.csv", index=False)
-                say(cal.to_string(index=False))
-                rk_obs = int((cal["sets_nominal_p<0.05"] >=
-                              cal.iloc[0]["sets_nominal_p<0.05"]).sum())
-                say(f"   the true labels rank {rk_obs} of {len(cal)} "
-                    "(Hallmark + KEGG, 500 permutations)")
-        except ImportError:
-            say("   gseapy not installed (pip install gseapy); GSEA skipped")
+            say("\n=== 5. GSEA calibration across the 8 label configurations ===")
+            cal_libs = {k: v for k, v in libs.items() if k in ("Hallmark", "KEGG")}
+            rows = []
+            for flip in C.flip_configs(len(R)):
+                _, tt, _, _ = C.moderated_t(D.values * flip, A, True)
+                rk = pd.Series(tt, index=L.index).sort_values(ascending=False)
+                rk = rk[~rk.index.duplicated()]
+                nm = ("OBSERVED" if (flip > 0).all() else
+                      "swap P" + ",".join(str(i + 1) for i, s in enumerate(flip) if s < 0))
+                sub = []
+                for lib, sets in cal_libs.items():
+                    u = set(rk.index)
+                    sf = {k: [g for g in v if g in u] for k, v in sets.items()}
+                    sf = {k: v for k, v in sf.items() if 15 <= len(v) <= a.max_set}
+                    pr = gp.prerank(rnk=rk, gene_sets=sf, permutation_num=500,
+                                    min_size=15, max_size=a.max_set, seed=42,
+                                    threads=a.threads, outdir=None, no_plot=True,
+                                    verbose=False).res2d
+                    pr["NOM p-val"] = pd.to_numeric(pr["NOM p-val"], errors="coerce")
+                    pr["FDR q-val"] = pd.to_numeric(pr["FDR q-val"], errors="coerce")
+                    sub.append(pr)
+                s = pd.concat(sub)
+                rows.append({"config": nm,
+                             "sets_nominal_p<0.05": int((s["NOM p-val"] < 0.05).sum()),
+                             "sets_FDR<0.25": int((s["FDR q-val"] < 0.25).sum())})
+            cal = pd.DataFrame(rows)
+            cal.to_csv(out / "GSEA_label_swap_null.csv", index=False)
+            say(cal.to_string(index=False))
+            rk_obs = int((cal["sets_nominal_p<0.05"] >=
+                          cal.iloc[0]["sets_nominal_p<0.05"]).sum())
+            say(f"   the true labels rank {rk_obs} of {len(cal)} "
+                "(Hallmark + KEGG, 500 permutations)")
 
     # ---------------------------------------------------------------- limitations
     say("\n=== LIMITATIONS ===")
@@ -407,8 +420,8 @@ def main():
         "4 of 8 samples, a narrow expression band. The detection-matched background in "
         "section 3a is the honest comparison; the naive ORA in section 2 is reported "
         "only so the two can be compared.",
-        "Label swaps. With 4 pairs there are 8 label configurations, so the finest "
-        "achievable exact p-value is 1/8 = 0.125. Section 3b shows what a meaningless "
+        "Label swaps. With 4 pairs there are 8 distinct label configurations, so the "
+        "finest achievable rank is 1 in 8 (0.125). Section 3b shows what a meaningless "
         "gene list achieves on the same machinery.",
         "Multiple testing across libraries. BH is applied within each library, not "
         "across all of them together; a set significant in one library is often the "

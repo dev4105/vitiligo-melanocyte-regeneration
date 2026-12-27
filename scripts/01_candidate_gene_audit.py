@@ -29,22 +29,24 @@ often would a random set of 10 genes score as well?
 
 Inputs
 ------
-  GSE256271_deseq_table_Normalized_all_IE_Final.csv.gz   (GEO supplementary)
-  gene set .gmt files in --gmt-dir (optional; the WNT test is skipped without them)
+  GSE256271_normalized_expression.csv.gz   (GEO supplementary table)
+  gene set .gmt files in --gmt-dir
 
 Outputs (written to --out)
 --------------------------
-  01_candidate_table.csv            every FDR-significant gene, fully annotated
-  01_top10_detection.csv            the Figure 3a candidates, per-sample counts
-  01_allornothing_null.csv          observed vs every label swap
-  01_wnt_membership.csv             curated WNT membership of the candidates
-  fig01_candidate_detection.png     per-sample counts for the top candidates
-  fig02_allornothing_null.png       observed vs the label-swap null
+  candidate_table.csv      every FDR-significant gene, fully annotated
+  top10_detection.csv      the Figure 3a candidates, per-sample counts
+  allornothing_null.csv    observed vs every label swap, with the count that
+                           per-sample detection rates alone predict
+  wnt_membership.csv       curated WNT membership of the ten candidates
+  wnt_test.csv             that count against random gene lists
+  plotted by plots/plot_01_candidate_audit.py
 
 Usage
 -----
-  python 01_candidate_gene_audit.py --table GSE256271_....csv.gz --out results/ \
-         --gmt-dir data/genesets/
+  python 01_candidate_gene_audit.py \
+      --table ../data/GSE256271_normalized_expression.csv.gz \
+      --gmt-dir ../data/genesets --out ../results/01_candidate_audit
 """
 
 from __future__ import annotations
@@ -112,7 +114,21 @@ def allornothing_null(counts, R, NR):
                        "swap P" + ",".join(str(i + 1) for i, s in enumerate(f) if s < 0)),
             "exclusive_group1": int(a.sum()), "exclusive_group2": int(b.sum()),
             "total": int(a.sum() + b.sum())})
-    return pd.DataFrame(rows)
+    tab = pd.DataFrame(rows)
+
+    # What each configuration would collect if detection were only a matter of
+    # how complete each library is: every sample detects a gene independently at
+    # its own rate. The expected counts are scaled to the same total.
+    rate = det.mean()
+    w = []
+    for f in C.flip_configs(len(pairs)):
+        g1 = [nr if s > 0 else r for (r, nr), s in zip(pairs, f)]
+        g2 = [r if s > 0 else nr for (r, nr), s in zip(pairs, f)]
+        w.append(rate[g1].prod() * (1 - rate[g2]).prod()
+                 + rate[g2].prod() * (1 - rate[g1]).prod())
+    w = np.array(w)
+    tab["expected_from_detection_rates"] = w / w.sum() * tab["total"].sum()
+    return tab
 
 
 def wnt_membership(libs, candidates, universe, n_random, seed=0):
@@ -121,9 +137,9 @@ def wnt_membership(libs, candidates, universe, n_random, seed=0):
     Counts curated WNT set membership for the candidate list, then draws random
     lists of the same size from the same universe to see how unusual that is.
     """
-    wnt_sets = C.find_sets(libs, r"\bWNT\b|CATENIN")
+    wnt_sets = C.find_sets(libs, C.WNT_SET_PATTERN)
     if not wnt_sets:
-        return None, None, None
+        return None
     wnt_genes = set()
     for _, _, genes in wnt_sets:
         wnt_genes |= set(genes)
@@ -134,13 +150,13 @@ def wnt_membership(libs, candidates, universe, n_random, seed=0):
     pool = np.array(sorted(universe))
     null = np.array([np.isin(rng.choice(pool, len(cand), replace=False),
                              list(wnt_genes)).sum() for _ in range(n_random)])
-    p = max(float(np.mean(null >= obs)), 1 / n_random)
+    p = (1 + int(np.sum(null >= obs))) / (1 + n_random)
     detail = pd.DataFrame({
         "gene": cand,
         "in_curated_WNT_set": [g in wnt_genes for g in cand],
         "sets": [", ".join(sorted({n for _, n, gs in wnt_sets if g in gs}))[:200]
                  for g in cand]})
-    return obs, p, detail, len(wnt_genes), null
+    return obs, p, detail, len(wnt_genes), null, len(wnt_sets)
 
 
 def main():
@@ -213,6 +229,12 @@ def main():
     print(f"   the true labels rank {rank} of {len(null)} -> "
           + ("NOT distinguishable from chance dropout" if rank > 1
              else "more extreme than every swap"))
+    from scipy import stats
+    x_u = stats.chisquare(null["total"])
+    x_r = stats.chisquare(null["total"], null["expected_from_detection_rates"])
+    print(f"   {null['total'].sum()} genes split over the 8 configurations: "
+          f"chi-square vs an even split {x_u.statistic:.1f} (p = {x_u.pvalue:.3f}), "
+          f"vs per-sample detection rates {x_r.statistic:.1f} (p = {x_r.pvalue:.3f})")
 
     if a.gmt_dir:
         print("\n=== Are the top candidates really WNT genes? ===")
@@ -224,11 +246,18 @@ def main():
                                                for k, v in libs.items()))
             universe = set(counts.index[(counts > 0).any(axis=1)])
             res = wnt_membership(libs, top10, universe, a.n_random)
-            if res[0] is None:
+            if res is None:
                 print("   no WNT gene sets in these libraries; skipped")
             else:
-                obs_w, p_w, detail, n_wnt, nulldist = res
+                obs_w, p_w, detail, n_wnt, nulldist, n_sets = res
                 detail.to_csv(out / "wnt_membership.csv", index=False)
+                k, freq = np.unique(nulldist, return_counts=True)
+                pd.DataFrame({"wnt_genes_in_random_list": k, "draws": freq,
+                              "observed": obs_w, "p": p_w, "n_wnt_sets": n_sets,
+                              "n_wnt_genes_detected": n_wnt,
+                              "n_genes_detected": len(universe)}
+                             ).to_csv(out / "wnt_test.csv", index=False)
+                print(f"   {n_sets} WNT / beta-catenin gene sets")
                 print(detail.to_string(index=False))
                 print(f"\n   {obs_w} of {len(detail)} top candidates are members of a "
                       f"curated WNT/beta-catenin gene set")

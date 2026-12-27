@@ -1,74 +1,52 @@
 """
-07_pathway_annotation_disease.py  -  pathway annotation of the GSE311770
-vitiligo disease signature, built on the edgeR differential expression (script 03).
-
-Why this script exists
-----------------------
-Script 06 annotated the GSE256271 candidate list: 27 genes, 8 samples, a gene
-universe crippled by dropout. It found nothing at BH < 0.05 and its detection-
-matched null said the real list gave FEWER pathway hits than random lists of the
-same size. That was an honest negative, but it was a negative about a tiny
-dataset, not about the biology.
-
-GSE311770 is a different proposition: 105 samples, 28 patients, 15,612
-annotatable genes tested with a paired negative-binomial GLM. 1,342 genes reach
-FDR < 0.05 and 127 also clear |log2FC| >= 1. That is enough to ask the pathway
-question properly.
+07_pathway_annotation_disease.py  -  pathway annotation of the lesional signature
+in GSE311770, built on the paired edgeR result of script 03.
 
 The problem this script is built around
 --------------------------------------
-A vitiligo lesion is DEFINED by absent melanocytes. So the disease signature is
-guaranteed to be dominated by pigmentation genes, and "melanogenesis is
-enriched" is a restatement of the inclusion criterion, not a finding. Every
-enrichment is therefore computed three ways:
-
-  whole            the signature as it comes
-  melanocyte-only  only its melanocyte / pigmentation genes
-  melanocyte-free  every melanocyte gene removed
-
-Only the melanocyte-free column can describe a process that is not melanocyte
-counting. This mirrors the decomposition script 05 applies to the same signature.
+A vitiligo lesion is DEFINED by absent melanocytes, so its signature is bound to
+contain pigmentation genes, and "melanogenesis is enriched" restates the
+inclusion criterion. Every over-representation test is therefore run on the
+whole list, on its melanocyte genes only, and with every melanocyte gene removed.
 
 What is tested
 --------------
-  1. Per-gene annotation of the threshold-passing genes across GO BP, Reactome,
-     KEGG, WikiPathways, Hallmark, BioCarta and PID.
-  2. Over-representation (hypergeometric) against the genes actually tested,
-     never against "all human genes" - the tested set is the only honest
-     background, and it is already filtered by expression.
-  3. A competitive random-set null: does THIS gene list give more pathway hits
-     than arbitrary lists of the same size drawn from the same background? ORA
-     p-values answer a self-contained question and can look impressive for a
-     list of any 127 co-expressed genes. This null is the check on that.
-  4. Preranked GSEA over the whole ranked list, which uses every gene and does
-     not depend on a threshold.
-  5. The cross-dataset replication test: script 06's GSEA on GSE256271 put
-     keratinization and cornified-envelope sets at the top. This script asks
-     whether the same sets move in GSE311770, and whether their leading-edge
-     genes overlap more than chance. Two datasets agreeing is worth far more
-     than either alone, but only if the agreement is tested rather than eyeballed.
+  1. Per-gene annotation of the genes at FDR < 0.05 and |log2FC| >= 1.
+  2. Over-representation (hypergeometric) against the genes actually tested.
+     Benjamini-Hochberg runs over EVERY gene set, including those the list does
+     not touch, exactly as it does for the random lists in 3.
+  3. A competitive null: how many sets does an arbitrary list of the same size
+     call significant under the identical procedure?
+  4. Preranked GSEA over the whole ranked list, which needs no threshold. The GO
+     collection (10,461 sets) is left out of GSEA for memory (--gsea-exclude) and
+     is included in 1 to 3.
+  5. Cross-cohort comparison with script 06's GSEA of GSE256271.
 
 Inputs
 ------
-  --table     results/03_differential_expression/DE_lesional_vs_non_lesional_paired_symbols.csv.gz   (from script 03)
+  --table     DE_lesional_vs_non_lesional_paired_symbols.csv.gz  (script 03)
   --gmt-dir   folder of .gmt gene set files
-  --compare   results/06_pathway_response/GSEA_ranked_list.csv                  (GSE256271, optional)
+  --compare   GSEA_ranked_list.csv.gz from script 06
 
 Outputs (written to --out)
 --------------------------
-  gene_annotation_long.csv      one row per gene x pathway
+  gene_annotation_long.csv.gz   one row per gene x pathway
   gene_annotation_summary.csv   one row per gene
-  ORA.csv                       over-representation, all three strata
-  ORA_random_null.csv           the competitive check on the ORA
-  GSEA.csv                      preranked GSEA
-  convergence.csv               the cross-dataset replication test
-  LIMITATIONS.txt               what these numbers cannot support
+  ORA.csv.gz                    over-representation, all strata
+  ORA_random_null.csv           the competitive null
+  GSEA.csv.gz                   preranked GSEA
+  GSEA_both_datasets.csv        sets scored in both cohorts
+  convergence.csv               sets at FDR < 0.25 in both cohorts
+  LIMITATIONS.txt, run_log.txt  written automatically from the run
+  plotted by plots/plot_07_pathway_disease.py
 
 Usage
 -----
   python 07_pathway_annotation_disease.py \
-      --table results/03_differential_expression/DE_lesional_vs_non_lesional_paired_symbols.csv.gz \
-      --gmt-dir data/genesets/ --compare results/06_pathway_response/GSEA_ranked_list.csv --out results/07_pathway_disease/
+      --table ../results/03_differential_expression/DE_lesional_vs_non_lesional_paired_symbols.csv.gz \
+      --gmt-dir ../data/genesets \
+      --compare ../results/06_pathway_response/GSEA_ranked_list.csv.gz \
+      --out ../results/07_pathway_disease
 """
 
 from __future__ import annotations
@@ -83,17 +61,6 @@ from scipy.stats import hypergeom
 
 import common as C
 
-# Genes whose level in bulk skin mostly reports how many melanocytes are
-# present. Identical to the list script 05 uses, so the two decompositions are
-# directly comparable.
-MELANOCYTE_GENES = {
-    "TYR", "TYRP1", "DCT", "PMEL", "MLANA", "MITF", "KIT", "SOX10", "PAX3",
-    "EDNRB", "MC1R", "OCA2", "SLC45A2", "GPR143", "TRPM1", "SLC24A5", "PCSK2",
-    "BCAN", "PLP1", "LGI3", "CAPN3", "VEPH1", "KIF1A", "RAB38", "GPNMB",
-    "MLPH", "RAB27A", "SLC24A4", "TYRP2", "SILV", "APOD", "S100B", "CDH19",
-    "ERBB3", "PLEKHB1", "MATP", "ATP10A", "GJB1", "SCN7A", "COL9A3",
-}
-
 # Panels quoted in the report, so the script prints them explicitly rather than
 # leaving the reader to search a 12,000-row table.
 PANELS = {
@@ -107,6 +74,18 @@ PANELS = {
                            "KRT1", "KRT2", "KRT10"],
     "epidermal stem / WNT": ["LGR6", "LGR5", "LRIG1", "AXIN2", "WNT5A",
                              "DACT1", "POSTN", "TNC"],
+}
+
+
+# Name patterns behind "immune sets" and "proliferation sets" in the documents.
+THEMES = {
+    "immune": (r"INTERFERON|INTERLEUKIN|(?:^|_)IL\d|CYTOKINE|CHEMOKINE|COMPLEMENT|"
+               r"ALLOGRAFT|GRAFT_VERSUS|IMMUN|INFLAMM|T_CELL|B_CELL|(?:^|_)TCR|(?:^|_)BCR|"
+               r"NK_CELL|NATURAL_KILLER|PD_1|CTLA4|CD28|ANTIGEN|TOLL_LIKE|LEUKOCYTE|"
+               r"LYMPHO|NEUTROPHIL|MACROPHAGE|ASTHMA|LUPUS|LEISHMANIA|AUTOIMMUN"),
+    "proliferation": (r"(?:^|_)MYC(?:_|$)|E2F|G2M|CELL_CYCLE|MITOTIC|DNA_REPLICATION|"
+                      r"RETINOBLASTOMA|RRNA|S_PHASE|G1_S|DNA_STRAND_ELONGATION|"
+                      r"RIBOSOME_BIOGENESIS"),
 }
 
 
@@ -126,6 +105,8 @@ def parse_args():
     ap.add_argument("--gsea-perm", type=int, default=1000)
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--skip-gsea", action="store_true")
+    ap.add_argument("--gsea-exclude", nargs="*", default=["GO"],
+                    help="libraries left out of GSEA (memory); still used in ORA")
     return ap.parse_args()
 
 
@@ -168,17 +149,9 @@ def ora(M, names, lib_of, sizes, universe, gene_list, label):
     K = int(hit.sum())
     if K == 0:
         return pd.DataFrame(), 0
-    # dtype= is load-bearing, not decoration. M is uint8, so a plain .sum()
-    # returns uint64, and `overlap - 1` on a zero-overlap set underflows from 0
-    # to 1.8e19 instead of giving -1. hypergeom.sf then returns 0 where it
-    # should return 1, so every set the list does not touch arrives at the BH
-    # step looking maximally significant. While zero-overlap sets were dropped
-    # before correction this stayed invisible; once they are kept (as they must
-    # be, to match the null) their 10,447 spurious zeros take the lowest ranks
-    # and push each real hit to rank ~10,448 of 11,174, where the BH factor
-    # n/rank is 1.07 - i.e. no correction at all. The random null at
-    # random_set_null() already passes dtype=np.int32 and was never affected,
-    # so the two sides were never comparable.
+    # M is uint8. Without dtype= the sum is unsigned, "overlap - 1" wraps round
+    # to 1.8e19 for a set the list does not touch, and its p comes out as 0
+    # instead of 1.
     overlap = M[:, hit].sum(axis=1, dtype=np.int32)
     N = len(universe)
     # P(X >= overlap) with the set size measured inside the universe
@@ -188,16 +161,9 @@ def ora(M, names, lib_of, sizes, universe, gene_list, label):
         "set_size_in_universe": sizes, "genes_in_list": overlap,
         "expected": sizes * K / N, "p_hypergeom": p,
     })
-    # BH over the FULL set universe, before any filtering.
-    #
-    # Dropping zero-overlap sets first and correcting only the remainder makes
-    # the real list face far fewer tests than the random lists of the null
-    # below, which are corrected over every set. In this data that was 338 to
-    # 2,694 tests against 11,834 - up to 35x more lenient for the real list -
-    # and it manufactured the competitive result on its own. Both sides must be
-    # corrected over the same universe; zero-overlap sets carry p = 1 and can
-    # never be significant, so including them changes only the denominator, and
-    # it changes it identically for both.
+    # BH over every set, before anything is dropped. The random lists below are
+    # corrected over every set too; dropping untouched sets first would give the
+    # real list a much smaller penalty than the lists it is compared with.
     t["padj_BH"] = C.bh(t["p_hypergeom"].values)
     t["fold_enrichment"] = t["genes_in_list"] / t["expected"].replace(0, np.nan)
     n_tested = len(t)
@@ -249,6 +215,16 @@ def random_set_null(M, sizes, universe, K, n_draws, alpha, seed=0):
 # --------------------------------------------------------------------------
 def main():
     a = parse_args()
+    if not a.skip_gsea:
+        # Fail before any work is done. Carrying on without gseapy would leave
+        # a results folder that looks complete and has no GSEA in it.
+        try:
+            import gseapy
+        except ImportError:
+            raise SystemExit("gseapy is not installed: pip install -r requirements.txt "
+                             "(or pass --skip-gsea to leave GSEA out on purpose)")
+    if a.compare and not Path(a.compare).exists():
+        raise SystemExit(f"--compare file not found: {a.compare} (run script 06 first)")
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     log = []
@@ -261,6 +237,15 @@ def main():
     de = pd.read_csv(a.table, index_col=0)
     de = de[~de.index.duplicated(keep="first")]
     universe = list(de.index)
+    # how many tested genes have no symbol, and so cannot appear below
+    ens = Path(str(a.table).replace("_symbols", ""))
+    n_unnamed, top_unnamed = None, ""
+    if ens != Path(a.table) and ens.exists():
+        e = pd.read_csv(ens)
+        no = e[e["symbol"].isna()]
+        n_unnamed = len(no)
+        hit = no[(no["FDR"] < a.fdr) & (no["logFC"].abs() >= a.lfc)]
+        top_unnamed = ", ".join(hit["gene"].astype(str))
     sig = de[(de["padj_BH"] < a.fdr) & (de["log2FC"].abs() >= a.lfc)]
     up = list(sig[sig["log2FC"] > 0].index)
     dn = list(sig[sig["log2FC"] < 0].index)
@@ -270,7 +255,7 @@ def main():
     say(f"   {int((de['padj_BH'] < a.fdr).sum()):,} at FDR < {a.fdr}")
     say(f"   {len(sig)} also |log2FC| >= {a.lfc}: {len(dn)} down, {len(up)} up "
         f"in lesional skin")
-    mel_in_sig = [g for g in sig.index if g in MELANOCYTE_GENES]
+    mel_in_sig = [g for g in sig.index if g in C.MELANOCYTE_GENES]
     say(f"   of those, {len(mel_in_sig)} are melanocyte / pigmentation genes "
         f"({100*len(mel_in_sig)/max(len(sig),1):.0f}%)")
 
@@ -308,12 +293,12 @@ def main():
         summ_rows.append({
             "gene": g, "log2FC": de.loc[g, "log2FC"],
             "padj_BH": de.loc[g, "padj_BH"],
-            "melanocyte_gene": g in MELANOCYTE_GENES,
+            "melanocyte_gene": g in C.MELANOCYTE_GENES,
             "n_sets": len(hits),
             "libraries": ";".join(sorted({h[0] for h in hits})) or "none",
             "smallest_sets": ";".join(nm for _, nm, _ in sorted(hits, key=lambda h: h[2])[:3]),
         })
-    pd.DataFrame(long_rows).to_csv(out / "gene_annotation_long.csv", index=False)
+    pd.DataFrame(long_rows).to_csv(out / "gene_annotation_long.csv.gz", index=False)
     summ = pd.DataFrame(summ_rows).sort_values("log2FC")
     summ.to_csv(out / "gene_annotation_summary.csv", index=False)
     unann = summ[summ["n_sets"] == 0]
@@ -326,8 +311,8 @@ def main():
     strata = {}
     for direction, glist in (("down in lesional", dn), ("up in lesional", up),
                              ("both directions", list(sig.index))):
-        mel = [g for g in glist if g in MELANOCYTE_GENES]
-        free = [g for g in glist if g not in MELANOCYTE_GENES]
+        mel = [g for g in glist if g in C.MELANOCYTE_GENES]
+        free = [g for g in glist if g not in C.MELANOCYTE_GENES]
         for part, gl in (("whole", glist), ("melanocyte-only", mel),
                          ("melanocyte-free", free)):
             if len(gl) >= 5:
@@ -341,8 +326,8 @@ def main():
         ora_tabs.append(t)
         n_sig = int((t["padj_BH"] < a.fdr).sum())
         null = random_set_null(M, sizes, universe, K, a.n_draws, a.fdr,
-                               seed=abs(hash(label)) % 2**31)
-        p_emp = float((null >= n_sig).mean())
+                               seed=C.stable_seed(label))
+        p_emp = (1 + int((null >= n_sig).sum())) / (1 + a.n_draws)
         null_rows.append({
             "stratum": label, "n_genes": K, "n_sets_BH_sig": n_sig,
             "random_median": float(np.median(null)),
@@ -353,13 +338,13 @@ def main():
         say(f"\n   {label}  ({K} genes)")
         say(f"     {n_sig} sets at BH < {a.fdr}; arbitrary {K}-gene lists give "
             f"a median of {np.median(null):.0f} (95th pct {np.percentile(null,95):.0f}), "
-            f"empirical p = {p_emp:.3f}")
+            f"empirical p = {p_emp:.4f}")
         for _, r in top.iterrows():
             say(f"     {r['library']:12s} {r['gene_set'][:52]:52s} "
                 f"{int(r['genes_in_list'])}/{int(r['set_size_in_universe'])} "
                 f"fold {r['fold_enrichment']:.1f} BH {r['padj_BH']:.2e}")
 
-    pd.concat(ora_tabs, ignore_index=True).to_csv(out / "ORA.csv", index=False)
+    pd.concat(ora_tabs, ignore_index=True).to_csv(out / "ORA.csv.gz", index=False)
     null_tab = pd.DataFrame(null_rows)
     null_tab.to_csv(out / "ORA_random_null.csv", index=False)
 
@@ -367,124 +352,111 @@ def main():
     gsea = pd.DataFrame()
     if not a.skip_gsea:
         say("\n=== 4. Preranked GSEA over the whole ranked list ===")
-        try:
-            import gseapy
-            rank = (-np.log10(de["pvalue"].clip(lower=1e-300))
-                    * np.sign(de["log2FC"])).sort_values(ascending=False)
-            rank = rank[np.isfinite(rank)]
-            rnk = pd.DataFrame({0: rank.index, 1: rank.values})
-            frames = []
-            for lib in sorted(libs):
-                gmt = {k: v for k, v in libs[lib].items()}
-                # GO BP carries ~10,000 sets; at the full permutation count it
-                # alone outruns the time limit, and its FDR is already the
-                # coarsest thing in the table.
-                perm = a.gsea_perm if len(gmt) < 3000 else max(200, a.gsea_perm // 5)
-                try:
-                    res = gseapy.prerank(rnk=rnk, gene_sets=gmt,
-                                         permutation_num=perm,
-                                         min_size=a.min_set, max_size=a.max_set,
-                                         threads=a.threads, seed=0,
-                                         outdir=None, verbose=False).res2d
-                except Exception as e:
-                    say(f"   {lib}: GSEA failed ({type(e).__name__})")
-                    continue
-                res["library"] = lib
-                res["permutations"] = perm
-                frames.append(res)
-                say(f"   {lib:16s} {len(res):6,} sets scored at {perm} permutations")
-            if frames:
-                gsea = pd.concat(frames, ignore_index=True)
-                for c in ["NES", "FDR q-val", "NOM p-val"]:
-                    gsea[c] = pd.to_numeric(gsea[c], errors="coerce")
-                gsea = gsea.sort_values("FDR q-val")
-                gsea.to_csv(out / "GSEA.csv", index=False)
-                n25 = int((gsea["FDR q-val"] < 0.25).sum())
-                n05 = int((gsea["FDR q-val"] < 0.05).sum())
-                say(f"   {len(gsea):,} sets scored; {n05} at FDR < 0.05, "
-                    f"{n25} at FDR < 0.25")
-                say("\n   strongest sets by |NES| among those at FDR < 0.25:")
-                g = gsea[gsea["FDR q-val"] < 0.25].copy()
-                g["absNES"] = g["NES"].abs()
-                for _, r in g.sort_values("absNES", ascending=False).head(18).iterrows():
-                    say(f"     {r['NES']:+.2f}  FDR {r['FDR q-val']:.3f}  "
-                        f"{r['library']:11s} {str(r['Term'])[:56]}")
-        except ImportError:
-            say("   gseapy not installed - GSEA skipped")
+        rank = (-np.log10(de["pvalue"].clip(lower=1e-300))
+                * np.sign(de["log2FC"])).sort_values(ascending=False)
+        rank = rank[np.isfinite(rank)]
+        rnk = pd.DataFrame({0: rank.index, 1: rank.values})
+        frames = []
+        for lib in sorted(libs):
+            if lib in a.gsea_exclude:
+                say(f"   {lib:16s} left out (--gsea-exclude)")
+                continue
+            res = gseapy.prerank(rnk=rnk, gene_sets=dict(libs[lib]),
+                                 permutation_num=a.gsea_perm,
+                                 min_size=a.min_set, max_size=a.max_set,
+                                 threads=a.threads, seed=0,
+                                 outdir=None, verbose=False).res2d
+            res["library"] = lib
+            frames.append(res)
+            say(f"   {lib:16s} {len(res):6,} sets scored at {a.gsea_perm} permutations")
+        gsea = pd.concat(frames, ignore_index=True)
+        for c in ["NES", "FDR q-val", "NOM p-val"]:
+            gsea[c] = pd.to_numeric(gsea[c], errors="coerce")
+        gsea = gsea.sort_values(["FDR q-val", "NES"])
+        gsea.to_csv(out / "GSEA.csv.gz", index=False)
+        n25 = int((gsea["FDR q-val"] < 0.25).sum())
+        s05 = gsea[gsea["FDR q-val"] < 0.05]
+        say(f"   {len(gsea):,} sets scored; {len(s05)} at FDR < 0.05 "
+            f"({int((s05['NES'] < 0).sum())} negative, {int((s05['NES'] > 0).sum())} "
+            f"positive), {n25} at FDR < 0.25")
+        # Two themes, each defined by a pattern on the set names written down here,
+        # so the counts quoted in the documents can be reproduced.
+        for theme, pat in THEMES.items():
+            th = s05[s05["Term"].str.contains(pat, case=False, regex=True)]
+            say(f"   {theme}: {len(th)} sets at FDR < 0.05, "
+                f"{int((th['NES'] < 0).sum())} negative, {int((th['NES'] > 0).sum())} positive")
+        say("\n   strongest sets by |NES| among those at FDR < 0.05:")
+        g = s05.assign(absNES=s05["NES"].abs()).sort_values("absNES", ascending=False)
+        for _, r in g.head(18).iterrows():
+            say(f"     {r['NES']:+.2f}  FDR {r['FDR q-val']:.3f}  "
+                f"{r['library']:11s} {str(r['Term'])[:56]}")
 
     # ---- 5. cross-dataset convergence ------------------------------------
     say("\n=== 5. Cross-dataset convergence with GSE256271 (script 06) ===")
     conv_rows = []
-    if a.compare and Path(a.compare).exists() and len(gsea):
-        other = pd.read_csv(a.compare)
-        # script 06 wrote its ranked list; its GSEA table sits beside it
-        other_gsea_path = Path(a.compare).parent / "GSEA_preranked.csv"
-        if not other_gsea_path.exists():
-            cands = sorted(Path(a.compare).parent.glob("GSEA*.csv"))
-            other_gsea_path = next((c for c in cands if "swap" not in c.name), None)
-        if other_gsea_path and other_gsea_path.exists():
-            o = pd.read_csv(other_gsea_path)
-            for c in ["NES", "FDR q-val"]:
-                if c in o:
-                    o[c] = pd.to_numeric(o[c], errors="coerce")
-            key = "Term" if "Term" in o else o.columns[0]
-            merged = gsea.merge(o[[key, "NES", "FDR q-val"]], on=key,
-                                suffixes=("_GSE311770", "_GSE256271"))
-            merged = merged.dropna(subset=["NES_GSE311770", "NES_GSE256271"])
-            if len(merged) > 10:
-                r = np.corrcoef(merged["NES_GSE311770"], merged["NES_GSE256271"])[0, 1]
-                say(f"   {len(merged):,} sets scored in both; NES correlation "
-                    f"r = {r:+.3f}")
-                say("   (a disease contrast and a treatment-response contrast are "
-                    "different questions,")
-                say("    so a high correlation is NOT expected; this is a check for "
-                    "shared axes)")
-                both = merged[(merged["FDR q-val_GSE311770"] < 0.25) &
-                              (merged["FDR q-val_GSE256271"] < 0.25)]
-                say(f"\n   {len(both)} sets reach FDR < 0.25 in BOTH datasets:")
-                for _, rr in both.iterrows():
-                    agree = "same" if rr["NES_GSE311770"] * rr["NES_GSE256271"] > 0 else "OPPOSITE"
-                    say(f"     {str(rr[key])[:50]:50s} "
-                        f"GSE311770 {rr['NES_GSE311770']:+.2f}  "
-                        f"GSE256271 {rr['NES_GSE256271']:+.2f}  {agree}")
-                    conv_rows.append({
-                        "gene_set": rr[key],
-                        "NES_GSE311770": rr["NES_GSE311770"],
-                        "FDR_GSE311770": rr["FDR q-val_GSE311770"],
-                        "NES_GSE256271": rr["NES_GSE256271"],
-                        "FDR_GSE256271": rr["FDR q-val_GSE256271"],
-                        "direction": agree,
-                    })
-                merged.to_csv(out / "GSEA_both_datasets.csv", index=False)
+    if a.compare and len(gsea):
+        o = pd.read_csv(a.compare)
+        for c in ["NES", "FDR q-val"]:
+            if c in o:
+                o[c] = pd.to_numeric(o[c], errors="coerce")
+        key = "Term" if "Term" in o else o.columns[0]
+        merged = gsea.merge(o[[key, "NES", "FDR q-val"]], on=key,
+                            suffixes=("_GSE311770", "_GSE256271"))
+        merged = merged.dropna(subset=["NES_GSE311770", "NES_GSE256271"])
+        if len(merged) > 10:
+            r = np.corrcoef(merged["NES_GSE311770"], merged["NES_GSE256271"])[0, 1]
+            say(f"   {len(merged):,} sets scored in both; NES correlation "
+                f"r = {r:+.3f}")
+            say("   (a disease contrast and a treatment-response contrast are "
+                "different questions,")
+            say("    so a high correlation is NOT expected; this is a check for "
+                "shared axes)")
+            both = merged[(merged["FDR q-val_GSE311770"] < 0.25) &
+                          (merged["FDR q-val_GSE256271"] < 0.25)]
+            say(f"\n   {len(both)} sets reach FDR < 0.25 in BOTH datasets:")
+            for _, rr in both.iterrows():
+                agree = "same" if rr["NES_GSE311770"] * rr["NES_GSE256271"] > 0 else "OPPOSITE"
+                say(f"     {str(rr[key])[:50]:50s} "
+                    f"GSE311770 {rr['NES_GSE311770']:+.2f}  "
+                    f"GSE256271 {rr['NES_GSE256271']:+.2f}  {agree}")
+                conv_rows.append({
+                    "gene_set": rr[key],
+                    "NES_GSE311770": rr["NES_GSE311770"],
+                    "FDR_GSE311770": rr["FDR q-val_GSE311770"],
+                    "NES_GSE256271": rr["NES_GSE256271"],
+                    "FDR_GSE256271": rr["FDR q-val_GSE256271"],
+                    "direction": agree,
+                })
+            merged.to_csv(out / "GSEA_both_datasets.csv", index=False)
 
-                # the specific sets script 06 flagged
-                say("\n   the sets script 06 highlighted, as they score here:")
-                for pat in ["KERATINIZATION", "CORNIFIED_ENVELOPE",
-                            "INTEGRIN", "COLLAGEN_CHAIN_TRIMERIZATION"]:
-                    hit = merged[merged[key].astype(str).str.contains(pat, case=False)]
-                    for _, rr in hit.iterrows():
-                        say(f"     {str(rr[key])[:50]:50s} "
-                            f"GSE311770 NES {rr['NES_GSE311770']:+.2f} "
-                            f"(FDR {rr['FDR q-val_GSE311770']:.3f})  "
-                            f"GSE256271 NES {rr['NES_GSE256271']:+.2f} "
-                            f"(FDR {rr['FDR q-val_GSE256271']:.3f})")
-        else:
-            say("   script 06's GSEA table not found - convergence test skipped")
+            # the specific sets script 06 flagged
+            say("\n   the sets script 06 highlighted, as they score here:")
+            for pat in ["KERATINIZATION", "CORNIFIED_ENVELOPE",
+                        "INTEGRIN", "COLLAGEN_CHAIN_TRIMERIZATION"]:
+                hit = merged[merged[key].astype(str).str.contains(pat, case=False)]
+                for _, rr in hit.iterrows():
+                    say(f"     {str(rr[key])[:50]:50s} "
+                        f"GSE311770 NES {rr['NES_GSE311770']:+.2f} "
+                        f"(FDR {rr['FDR q-val_GSE311770']:.3f})  "
+                        f"GSE256271 NES {rr['NES_GSE256271']:+.2f} "
+                        f"(FDR {rr['FDR q-val_GSE256271']:.3f})")
     else:
         say("   no comparison table given, or no GSEA run - convergence test skipped")
-    if conv_rows:
-        pd.DataFrame(conv_rows).to_csv(out / "convergence.csv", index=False)
+    pd.DataFrame(conv_rows, columns=["gene_set", "NES_GSE311770", "FDR_GSE311770",
+                                     "NES_GSE256271", "FDR_GSE256271", "direction"]
+                 ).to_csv(out / "convergence.csv", index=False)
 
     # ---- limitations ------------------------------------------------------
     n_free = null_tab[null_tab["stratum"].str.contains("melanocyte-free")]
     lim = [
-        "LIMITATIONS of the GSE311770 pathway annotation (06b)",
+        "LIMITATIONS of the GSE311770 pathway annotation (script 07)",
         "=" * 58, "",
         f"Background. Enrichment is against the {len(universe):,} genes that were",
-        "tested and carry a symbol, not against all human genes. 2,104 Ensembl IDs",
-        "in the edgeR output had no symbol in the annotation used here and are",
-        "absent from every test below; they include novel and non-coding loci, and",
-        "one of them (ENSG00000283183) is among the strongest upregulated genes.",
+        "tested and carry a symbol, not against all human genes."
+        + (f" {n_unnamed:,} tested genes" if n_unnamed is not None else ""),
+        ("have no symbol in the annotation used and are absent from every test below"
+         + (f", among them {top_unnamed}, which passes both thresholds" if top_unnamed else "")
+         + ".") if n_unnamed is not None else "",
         "A pathway test cannot see a gene it cannot name.",
         "",
         "Circularity. A vitiligo lesion is defined by absent melanocytes, so",
@@ -505,11 +477,9 @@ def main():
         "Sets were also resized to their membership among the tested genes; a",
         "nominally large set can be a handful of genes here.",
         "",
-        "Design. The paired model is the better analysis but is NOT what the",
-        "source publication ran: on the three within-patient contrasts the",
-        "published DEG counts match an unpaired model (deviation 30 across the",
-        "three) and not a paired one (deviation 159). Results here therefore",
-        "differ from the paper's by design, deliberately.",
+        "Design. The paired model is the one the source publication states for",
+        "its within-patient comparisons. The DEG counts still differ from the",
+        "published ones; script 04 shows how far the unstated gene filter moves them.",
         "",
         "Covariates. Age and sex are absent from GEO and cannot be adjusted;",
         "the paper reports that patients and controls differ in both. Plate was",
@@ -523,7 +493,7 @@ def main():
                 "p-values against random gene lists of the same size were:"]
         for _, r in n_free.iterrows():
             lim.append(f"  {r['stratum']:40s} {int(r['n_sets_BH_sig']):4d} hits, "
-                       f"random median {r['random_median']:.0f}, p = {r['empirical_p']:.3f}")
+                       f"random median {r['random_median']:.0f}, p = {r['empirical_p']:.4f}")
         lim += ["A non-significant value means this gene list gives no more pathway",
                 "hits than an arbitrary list of its size drawn from the same",
                 "background, whatever the individual BH values suggest.", ""]

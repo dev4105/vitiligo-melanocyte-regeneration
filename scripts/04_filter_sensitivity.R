@@ -22,6 +22,9 @@
 #     gene counts. Those are different matrices and this script cannot bridge
 #     them; it only bounds the other three.
 #
+# Output: filter_sensitivity_grid.csv, plotted by plots/plot_04_filter_sensitivity.py
+# Run time: about 18 minutes on two cores.
+#
 # Usage
 #   Rscript 04_filter_sensitivity.R <counts.tsv.gz> <sample_sheet.csv> <outdir>
 

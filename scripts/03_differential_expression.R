@@ -1,56 +1,46 @@
 # 03_differential_expression.R
 #
-# A faithful edgeR differential expression of the GSE311770 differential expression, to sit
-# beside the exploratory 02_disease_vs_healthy.py rather than replace it.
+# edgeR differential expression of GSE311770.
 #
-# WHY THIS EXISTS
-# ---------------
-# Script 02 used library-size CPM, log2(CPM+1) and a limma-trend style moderated
-# t-test. The published analysis (Berrevoet et al., medRxiv 2025.11.21.25340665)
-# used edgeR v4.2.2 with TMM normalization, Benjamini-Hochberg correction and
-# thresholds of Padj < 0.05 AND |log2FC| >= 1. Those are different pipelines and
-# should not be presented as the same thing.
+# WHAT THE SOURCE PAPER STATES (Berrevoet et al. 2026, Front Immunol 17:1829996)
+# ------------------------------------------------------------------------------
+#   edgeR v4.2.2, TMM, Benjamini-Hochberg, Padj < 0.05 and |log2FC| >= 1, and for
+#   the within-patient comparisons a paired design:
+#       design <- model.matrix(~patient_id + group)
+#   It does not state the gene filter, the test function, or the model used for
+#   the three comparisons against healthy controls.
 #
-# WHAT THE PAPER DOES AND DOES NOT SAY
-# ------------------------------------
-#   stated:     edgeR v4.2.2, TMM, BH, Padj < 0.05 and |log2FC| >= 1,
-#               STAR to GRCh38 Ensembl release 112
-#   NOT stated: the design formula, and the gene filtering
+# MODELS
+# ------
+#   paired          ~ patient + tissue        three within-patient contrasts
+#   unpaired        ~ 0 + tissue              all six contrasts
+#   plate_adjusted  ~ 0 + tissue + plate      sensitivity check
+# Controls gave one biopsy each, so they have no patient to block on and the
+# paired design cannot apply to them.
 #
-# So a paired design with patient as a blocking factor is an inference, not a
-# documented fact. It also cannot apply to the three comparisons against healthy
-# controls, because controls are unrelated people with no patient to block on:
-# a ~patient + group model there is rank-deficient. This script therefore runs
-# BOTH a paired and an unpaired model for the three within-patient comparisons
-# and reports which one reproduces the published counts.
+# FILTER
+# ------
+# filterByExpr(group = tissue) at every call. The design= form reads a minimum
+# group size off the patient coefficients of a paired design and lets through
+# thousands of barely expressed genes; script 04 uses group= as well, so the two
+# steps test the same genes.
 #
-# SAMPLE SHEET
-# ------------
-# Built by 02_build_sample_sheet.py from the count-matrix column names and
-# checked against the GEO sample titles. Two things it fixes:
-#   * VP-008_01 and VP-008-01-X are SEPARATE subjects in GEO, not one patient
-#     with a suffix. Keeping them apart gives 28 vitiligo patients, which is the
-#     number the paper reports. The earlier parser merged them and then silently
-#     dropped the duplicate rows.
-#   * The leading index and trailing well position in each column name encode
-#     two 96-well plates, filled in opposite directions (plate 1 from column 12
-#     downward, plate 2 from column 1 upward). This recovers a batch variable
-#     that is not in the GEO metadata and that the paper does not model.
+# SAMPLE SHEET AND COVARIATES
+# ---------------------------
+# Built by 02_build_sample_sheet.py. Plate is recovered from the sample names.
+# Age and sex are not in the public metadata and cannot be adjusted for; the
+# paper reports that patients and controls differ in both.
 #
-# COVARIATES
-# ----------
-# GEO carries only "tissue: skin" per sample. Age and sex are NOT in the public
-# metadata, so they cannot be adjusted for here. The paper's own Table 1 reports
-# that patients and controls differ in age and sex, and the paper does not
-# adjust for either. Plate CAN be recovered and is tested as a sensitivity
-# analysis.
-#
-# OUTPUT
-#   results/03_differential_expression/DE_<contrast>_<model>.csv    full results per contrast per model
-#   results/03_differential_expression/summary.csv                  DEG counts vs the published counts
+# OUTPUT (all in <outdir>)
+#   DE_<contrast>_<model>.csv.gz           keyed by Ensembl ID
+#   DE_<contrast>_<model>_symbols.csv.gz   keyed by gene symbol, one row a gene;
+#                                          scripts 05 and 07 read these
+#   summary.csv                            DEG counts beside the published ones
+#   plotted by plots/plot_03_differential_expression.py
 #
 # Usage
-#   Rscript 03_differential_expression.R <counts.tsv.gz> <sample_sheet.csv> <outdir>
+#   Rscript 03_differential_expression.R <counts.tsv.gz> <sample_sheet.csv> \
+#           <outdir> <ensembl_to_symbol.csv.gz>
 
 suppressPackageStartupMessages({
   library(edgeR)
@@ -69,11 +59,13 @@ dir.create(outdir, showWarnings = FALSE, recursive = TRUE)
 ens2sym <- NULL
 if (file.exists(annot_file)) {
   m <- read.csv(gzfile(annot_file), stringsAsFactors = FALSE)
+  m <- m[!duplicated(m$ensembl_id), ]
   ens2sym <- setNames(m$gene_symbol, m$ensembl_id)
   cat(sprintf("   annotation: %d Ensembl -> symbol pairs\n", length(ens2sym)))
 } else {
-  cat(sprintf("   WARNING: no annotation at %s; symbol copies will be skipped\n",
-              annot_file))
+  # Steps 5 and 7 cannot run without the symbol tables, so stop here and say so
+  # rather than let the pipeline fail two steps later.
+  stop(sprintf("no annotation table at %s (4th argument)", annot_file))
 }
 
 # Write an edgeR table twice: by Ensembl ID, and a symbol-keyed copy in the
@@ -81,10 +73,10 @@ if (file.exists(annot_file)) {
 # Ensembl IDs carry one symbol the most significant row is kept, so no gene is
 # silently merged.
 write_de <- function(tt, stem) {
-  write.csv(tt, file.path(outdir, paste0(stem, ".csv")), row.names = FALSE)
-  if (is.null(ens2sym)) return(invisible(NULL))
-  g   <- sub("\\..*$", "", tt$gene)
-  sym <- unname(ens2sym[g])
+  sym <- unname(ens2sym[sub("\\..*$", "", tt$gene)])
+  gz <- gzfile(file.path(outdir, paste0(stem, ".csv.gz")), "w")
+  write.csv(cbind(tt, symbol = sym), gz, row.names = FALSE)
+  close(gz)
   ok  <- !is.na(sym) & nzchar(sym)
   s   <- tt[ok, ]
   s$symbol <- sym[ok]
@@ -133,11 +125,8 @@ cat("\n=== Model A: unpaired, ~0 + tissue (all 105 samples) ===\n")
 y <- DGEList(counts = round(as.matrix(cnt)), group = ss$tissue)
 design <- model.matrix(~ 0 + tissue, data = ss)
 colnames(design) <- levels(ss$tissue)
-# filterByExpr takes group=, not design=. On a blocked design the design= form
-# infers a tiny minimum group size from the patient coefficients and under-filters
-# badly: on the paired lesional-vs-non-lesional contrast it kept 17,744 genes
-# where group= keeps 13,918, and that alone tripled the DEG count. Script 04 uses
-# group=, so the design= form here also made the two scripts disagree.
+# group=, not design=: see FILTER in the header. On the paired lesional vs
+# non-lesional contrast design= kept 17,744 genes where group= keeps 13,918.
 keep <- filterByExpr(y, group = ss$tissue)
 cat(sprintf("   filterByExpr keeps %d of %d genes\n", sum(keep), length(keep)))
 y <- y[keep, , keep.lib.sizes = FALSE]
